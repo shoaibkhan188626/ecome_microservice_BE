@@ -1,4 +1,4 @@
-import { ErrorCodes, createLogger } from '@ecommerce/common';
+import { ErrorCodes, ResponseHandler, createLogger } from '@ecommerce/common';
 import config from '../../config/index.js';
 
 const logger = createLogger('error-handler');
@@ -10,72 +10,60 @@ export function errorHandler(err, req, res, next) {
 
   logger.error({
     err,
-    requestId: res.locals.requestId,
+    requestId: res.locals?.requestId,
     path: req.path,
     method: req.method,
   });
 
-  const error = {
-    code: ErrorCodes.INTERNAL_ERROR,
-    message: config.isProduction ? 'An unexpected error occurred' : err.message,
-  };
+  // Structured details from known errors are shown outside production;
+  // unknown error messages are only exposed in development.
+  const showDetails = !config.isProduction;
+  const showUnknownMessage = config.nodeEnv === 'development';
 
   let statusCode = 500;
+  const error = {
+    code: ErrorCodes.INTERNAL_ERROR,
+    message: showUnknownMessage ? err.message : 'An unexpected error occurred',
+    details: null,
+  };
 
   if (err.isOperational) {
     error.code = err.code;
     error.message = err.message;
-    statusCode = err.statusCode;
-
-    if (!config.isProduction && err.details) {
+    statusCode = err.statusCode || 500;
+    if (showDetails && err.details) {
       error.details = err.details;
     }
-  }
-
-  if (err.name === 'RazorpayError') {
+  } else if (err.name === 'RazorpayError') {
     error.code = ErrorCodes.PAYMENT_GATEWAY_ERROR;
     error.message = 'Payment gateway error';
     statusCode = 502;
-
-    if (!config.isProduction) {
+    if (showDetails) {
       error.details = {
         description: err.description,
-        field: err.field,
+        ...(err.field ? { field: err.field } : {}),
         code: err.code,
       };
     }
-  }
-
-  if (err.type?.startsWith('Stripe')) {
+  } else if (err.type?.startsWith('Stripe')) {
     error.code = ErrorCodes.PAYMENT_GATEWAY_ERROR;
     error.message = 'Payment gateway error';
     statusCode = 502;
-
-    if (!config.isProduction) {
+    if (showDetails) {
       error.details = {
         type: err.type,
         code: err.code,
         param: err.param,
       };
     }
-  }
-
-  if (err.name === 'ValidationError') {
+  } else if (err.name === 'ValidationError') {
     error.code = ErrorCodes.VALIDATION_ERROR;
     error.message = 'Validation failed';
     statusCode = 400;
-
-    if (!config.isProduction) {
-      error.details = err.details;
+    if (showDetails) {
+      error.details = err.details ?? null;
     }
   }
 
-  res.status(statusCode).json({
-    success: false,
-    error,
-    metadata: {
-      requestId: res.locals.requestId,
-      timestamp: new Date().toISOString(),
-    },
-  });
+  return ResponseHandler.error(res, { ...error, statusCode });
 }

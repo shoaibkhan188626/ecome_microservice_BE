@@ -1,13 +1,9 @@
-import User from "../entities/user.js";
-import tokenService from "./token-service.js";
-import { createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import User from '../entities/user.js';
+import tokenService from './token-service.js';
+import { createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "auth-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('auth-service', config.logLevel, config.isProduction);
 
 class AuthService {
   async register(userData) {
@@ -15,7 +11,7 @@ class AuthService {
       const existingUser = await User.findOne({ email: userData.email });
 
       if (existingUser) {
-        throw new Error("User with this email already exists");
+        throw new Error('User with this email already exists');
       }
 
       const user = new User({
@@ -24,7 +20,9 @@ class AuthService {
         firstName: userData.firstName,
         lastName: userData.lastName,
         phone: userData.phone,
-        role: userData.role || "customer",
+        // Forced: register() is the public sign-up path and must never
+        // honour a caller-supplied role (privilege escalation).
+        role: 'customer',
       });
 
       await user.save();
@@ -49,19 +47,17 @@ class AuthService {
         refreshToken: tokens.refreshToken,
       };
     } catch (error) {
-      logger.error("Registration error:", error);
+      logger.error('Registration error:', error);
       throw error;
     }
   }
 
   async login(email, password, ipAddress = null) {
     try {
-      const user = await User.findOne({ email, isActive: true }).select(
-        "+password",
-      );
+      const user = await User.findOne({ email, isActive: true }).select('+password');
 
       if (!user) {
-        throw new Error("Invalid credentials");
+        throw new Error('Invalid credentials');
       }
 
       if (user.isLocked) {
@@ -73,7 +69,7 @@ class AuthService {
 
       if (!isPasswordValid) {
         await user.incLoginAttempts();
-        throw new Error("Invalid credentials");
+        throw new Error('Invalid credentials');
       }
 
       if (user.loginAttempts > 0) {
@@ -107,7 +103,7 @@ class AuthService {
         refreshToken: tokens.refreshToken,
       };
     } catch (error) {
-      logger.error("Login error:", error);
+      logger.error('Login error:', error);
       throw error;
     }
   }
@@ -119,7 +115,7 @@ class AuthService {
       const user = await User.findById(decoded.sub);
 
       if (!user || !user.isActive) {
-        throw new Error("User not found or inactive");
+        throw new Error('User not found or inactive');
       }
 
       const tokenExists = user.refreshTokens.some(
@@ -127,7 +123,7 @@ class AuthService {
       );
 
       if (!tokenExists) {
-        throw new Error("Invalid or expired refresh token");
+        throw new Error('Invalid or expired refresh token');
       }
 
       const accessToken = tokenService.generateAccessToken(user);
@@ -139,7 +135,7 @@ class AuthService {
         user: user.toJSON(),
       };
     } catch (error) {
-      logger.error("Token refresh error:", error);
+      logger.error('Token refresh error:', error);
       throw error;
     }
   }
@@ -149,18 +145,16 @@ class AuthService {
       const user = await User.findById(userId);
 
       if (!user) {
-        throw new Error("User not found");
+        throw new Error('User not found');
       }
 
-      user.refreshTokens = user.refreshTokens.filter(
-        (rt) => rt.token !== refreshToken,
-      );
+      user.refreshTokens = user.refreshTokens.filter((rt) => rt.token !== refreshToken);
 
       await user.save();
 
       logger.info(`User logged out: ${user.email}`);
     } catch (error) {
-      logger.error("Logout error:", error);
+      logger.error('Logout error:', error);
       throw error;
     }
   }
@@ -170,7 +164,7 @@ class AuthService {
       const user = await User.findById(userId);
 
       if (!user) {
-        throw new Error("User not found");
+        throw new Error('User not found');
       }
 
       user.refreshTokens = [];
@@ -178,7 +172,7 @@ class AuthService {
 
       logger.info(`User logged out from all devices: ${user.email}`);
     } catch (error) {
-      logger.error("Logout all error:", error);
+      logger.error('Logout all error:', error);
       throw error;
     }
   }
@@ -188,19 +182,19 @@ class AuthService {
       const user = await User.findById(userId);
 
       if (!user || !user.isActive) {
-        throw new Error("User not found");
+        throw new Error('User not found');
       }
 
       return user.toJSON();
     } catch (error) {
-      logger.error("Get user error:", error);
+      logger.error('Get user error:', error);
       throw error;
     }
   }
 
   async updateProfile(userId, updateData) {
     try {
-      const allowedFields = ["firstName", "lastName", "phone"];
+      const allowedFields = ['firstName', 'lastName', 'phone'];
       const filteredData = {};
 
       allowedFields.forEach((field) => {
@@ -215,30 +209,30 @@ class AuthService {
       });
 
       if (!user) {
-        throw new Error("User not found");
+        throw new Error('User not found');
       }
 
       logger.info(`Profile updated for user: ${user.email}`);
 
       return user.toJSON();
     } catch (error) {
-      logger.error("Update profile error:", error);
+      logger.error('Update profile error:', error);
       throw error;
     }
   }
 
   async changePassword(userId, currentPassword, newPassword) {
     try {
-      const user = await User.findById(userId).select("+password");
+      const user = await User.findById(userId).select('+password');
 
       if (!user) {
-        throw new Error("User not found");
+        throw new Error('User not found');
       }
 
       const isValid = await user.comparePassword(currentPassword);
 
       if (!isValid) {
-        throw new Error("Current password is incorrect");
+        throw new Error('Current password is incorrect');
       }
 
       user.password = newPassword;
@@ -248,7 +242,7 @@ class AuthService {
 
       logger.info(`Password changed for user: ${user.email}`);
     } catch (error) {
-      logger.error("Change password error:", error);
+      logger.error('Change password error:', error);
       throw error;
     }
   }

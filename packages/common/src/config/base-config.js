@@ -21,7 +21,9 @@ export class BaseConfig {
    * @throws {Error} If required variables are missing
    */
   validateRequiredEnvVars() {
-    const required = this.getRequiredEnvVars();
+    // Base requirements always apply; subclasses add their own via
+    // getRequiredEnvVars() instead of silently dropping the base set.
+    const required = [...new Set(['PORT', 'SERVICE_NAME', ...this.getRequiredEnvVars()])];
     const missing = required.filter((key) => !process.env[key]);
 
     if (missing.length > 0) {
@@ -89,7 +91,7 @@ export class BaseConfig {
    * @returns {string[]} Array of required env var names
    */
   getRequiredEnvVars() {
-    return ['PORT', 'NODE_ENV', 'SERVICE_NAME'];
+    return ['PORT', 'SERVICE_NAME'];
   }
 
   /**

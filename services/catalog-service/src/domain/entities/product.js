@@ -1,13 +1,13 @@
-import mongoose from "mongoose";
-import slugify from "slugify";
+import mongoose from 'mongoose';
+import slugify from 'slugify';
 
 const productSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, "Product name is required"],
+      required: [true, 'Product name is required'],
       trim: true,
-      maxLength: [200, "Product name too long"],
+      maxLength: [200, 'Product name too long'],
       index: true,
     },
     slug: {
@@ -18,46 +18,46 @@ const productSchema = new mongoose.Schema(
     },
     description: {
       type: String,
-      required: [true, "Product description is required"],
+      required: [true, 'Product description is required'],
       trim: true,
-      maxLength: [5000, "Description too long"],
+      maxLength: [5000, 'Description too long'],
     },
     shortDescription: {
       type: String,
       trim: true,
-      maxLength: [500, "Short description is too long"],
+      maxLength: [500, 'Short description is too long'],
     },
     //category reference
     category: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Category",
-      required: [true, "Category is required"],
+      ref: 'Category',
+      required: [true, 'Category is required'],
       index: true,
     },
     //Pricing
     basePrice: {
       type: Number,
-      required: [true, "Base price is required"],
-      min: [0, "Price cannot be negative"],
+      required: [true, 'Base price is required'],
+      min: [0, 'Price cannot be negative'],
     },
     salePrice: {
       type: Number,
-      min: [0, "Cost price cannot be negative"],
+      min: [0, 'Cost price cannot be negative'],
     },
     costPrice: {
       type: Number,
-      min: [0, "Cost price cannot be negative"],
+      min: [0, 'Cost price cannot be negative'],
     },
     currency: {
       type: String,
-      default: "USD",
+      default: 'USD',
       uppercase: true,
       maxLength: 3,
     },
     //SKU (Stock keeping unit)
     sku: {
       type: String,
-      required: [true, "SKU is required"],
+      required: [true, 'SKU is required'],
       unique: true,
       uppercase: true,
       index: true,
@@ -76,8 +76,8 @@ const productSchema = new mongoose.Schema(
         },
         type: {
           type: String,
-          enum: ["string", "number", "boolean", "array"],
-          default: "string",
+          enum: ['string', 'number', 'boolean', 'array'],
+          default: 'string',
         },
         unit: {
           type: String,
@@ -94,7 +94,7 @@ const productSchema = new mongoose.Schema(
         },
         alt: {
           type: String,
-          default: "",
+          default: '',
         },
         isPrimary: {
           type: Boolean,
@@ -109,17 +109,17 @@ const productSchema = new mongoose.Schema(
     //SEO
     metaTitle: {
       type: String,
-      maxLength: [60, "Meta title too long"],
+      maxLength: [60, 'Meta title too long'],
     },
     metaDescription: {
       type: String,
-      maxLength: [160, "Meta description too long"],
+      maxLength: [160, 'Meta description too long'],
     },
     metaKeywords: [String],
     productType: {
       type: String,
-      enum: ["simple", "variable", "digital", "bundle"],
-      default: "simple",
+      enum: ['simple', 'variable', 'digital', 'bundle'],
+      default: 'simple',
       index: true,
     },
     trackInventory: {
@@ -137,8 +137,8 @@ const productSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["draft", "active", "inactive", "archived"],
-      default: "draft",
+      enum: ['draft', 'active', 'inactive', 'archived'],
+      default: 'draft',
       index: true,
     },
     isActive: {
@@ -155,8 +155,8 @@ const productSchema = new mongoose.Schema(
       value: Number,
       unit: {
         type: String,
-        enum: ["kg", "g", "lb", "oz"],
-        default: "kg",
+        enum: ['kg', 'g', 'lb', 'oz'],
+        default: 'kg',
       },
     },
     dimensions: {
@@ -165,8 +165,8 @@ const productSchema = new mongoose.Schema(
       height: Number,
       unit: {
         type: String,
-        enum: ["cm", "m", "inch", "ft"],
-        default: "cm",
+        enum: ['cm', 'm', 'inch', 'ft'],
+        default: 'cm',
       },
     },
     brand: {
@@ -202,12 +202,12 @@ const productSchema = new mongoose.Schema(
     relatedProducts: [
       {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Product",
+        ref: 'Product',
       },
     ],
     vendor: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       index: true,
     },
   },
@@ -226,27 +226,27 @@ productSchema.index({ status: 1, isActive: 1, createdAt: -1 }); //recent product
 productSchema.index({ isFeatured: 1, isActive: 1 }); //Featured filter
 productSchema.index({ brand: 1, isActive: 1 }); //Brand filter
 productSchema.index({ basePrice: 1, isActive: 1 }); //Price range filter
-productSchema.index({ "attributes.name": 1, "attributes.value": 1 }); //EAV queries
+productSchema.index({ 'attributes.name': 1, 'attributes.value': 1 }); //EAV queries
 
 //text index for search (basic - will use atlas search later)
 productSchema.index({
-  name: "text",
-  description: "text",
-  tags: "text",
-  brand: "text",
+  name: 'text',
+  description: 'text',
+  tags: 'text',
+  brand: 'text',
 });
 
 /**
  * Virtual : check if product is on sale
  */
-productSchema.virtual("isOnSale").get(function () {
+productSchema.virtual('isOnSale').get(function () {
   return this.salePrice && this.salePrice < this.basePrice;
 });
 
 /**
  * virtual: calculate discount percentage
  */
-productSchema.virtual("discountPercentage").get(function () {
+productSchema.virtual('discountPercentage').get(function () {
   if (!this.isOnSale) return 0;
   return Math.round(((this.basePrice - this.salePrice) / this.basePrice) * 100);
 });
@@ -254,24 +254,24 @@ productSchema.virtual("discountPercentage").get(function () {
 /**
  * virtual: Check stock status
  */
-productSchema.virtual("effectivePrice").get(function () {
+productSchema.virtual('effectivePrice').get(function () {
   return this.isOnSale ? this.salePrice : this.basePrice;
 });
 
 /**
  * virtual: check stock status
  */
-productSchema.virtual("stockStatus").get(function () {
-  if (!this.trackInventory) return "in_stock";
-  if (this.stockQuantity === 0) return "out_of_stock";
-  if (this.stockQuantity <= this.lowStockThreshold) return "low_stock";
-  return "in_stock";
+productSchema.virtual('stockStatus').get(function () {
+  if (!this.trackInventory) return 'in_stock';
+  if (this.stockQuantity === 0) return 'out_of_stock';
+  if (this.stockQuantity <= this.lowStockThreshold) return 'low_stock';
+  return 'in_stock';
 });
 
 /**
  * virtual: get primary image
  */
-productSchema.virtual("primaryImage").get(function () {
+productSchema.virtual('primaryImage').get(function () {
   if (!this.images || this.images.length === 0) return null;
   const primary = this.images.find((img) => img.isPrimary);
   return primary || this.images[0];
@@ -280,17 +280,15 @@ productSchema.virtual("primaryImage").get(function () {
 /**
  * pre-save hook to generate slug and validate
  */
-productSchema.pre("save", async function () {
+productSchema.pre('save', async function () {
   // Generate slug from name if not provided
-  if (this.isModified("name") && !this.slug) {
+  if (this.isModified('name') && !this.slug) {
     let baseSlug = slugify(this.name, { lower: true, strict: true });
     let slug = baseSlug;
     let counter = 1;
 
     // Ensure unique slug
-    while (
-      await mongoose.model("Product").findOne({ slug, _id: { $ne: this._id } })
-    ) {
+    while (await mongoose.model('Product').findOne({ slug, _id: { $ne: this._id } })) {
       slug = `${baseSlug}-${counter}`;
       counter++;
     }
@@ -299,7 +297,7 @@ productSchema.pre("save", async function () {
   }
 
   // Ensure only one primary image
-  if (this.isModified("images") && this.images.length > 0) {
+  if (this.isModified('images') && this.images.length > 0) {
     const primaryCount = this.images.filter((img) => img.isPrimary).length;
 
     if (primaryCount === 0) {
@@ -323,8 +321,7 @@ productSchema.pre("save", async function () {
     this.metaTitle = this.name.substring(0, 60);
   }
   if (!this.metaDescription) {
-    this.metaDescription =
-      this.shortDescription || this.description.substring(0, 160);
+    this.metaDescription = this.shortDescription || this.description.substring(0, 160);
   }
 });
 
@@ -338,7 +335,7 @@ productSchema.statics.findByCategory = function (categoryId, filters = {}) {
   return this.find({
     category: categoryId,
     isActive: true,
-    status: "active",
+    status: 'active',
     ...filters,
   });
 };
@@ -350,15 +347,12 @@ productSchema.statics.findByCategory = function (categoryId, filters = {}) {
  * @returns {Query} mongoose query
  */
 // FIX: Changed static to statics
-productSchema.statics.findByAttribute = function (
-  attributeName,
-  attributeValue,
-) {
+productSchema.statics.findByAttribute = function (attributeName, attributeValue) {
   return this.find({
-    "attributes.name": attributeName,
-    "attributes.value": attributeValue,
+    'attributes.name': attributeName,
+    'attributes.value': attributeValue,
     isActive: true,
-    status: "active",
+    status: 'active',
   });
 };
 
@@ -371,11 +365,11 @@ productSchema.statics.findFeatured = function (limit = 10) {
   return this.find({
     isFeatured: true,
     isActive: true,
-    status: "active",
+    status: 'active',
   })
     .sort({ createdAt: -1 })
     .limit(limit)
-    .populate("category", "name slug");
+    .populate('category', 'name slug');
 };
 
 /**
@@ -395,12 +389,7 @@ productSchema.methods.getAttributeValue = function (attributeName) {
  * @param {String} type - Attribute type
  * @param {String} unit - Attribute unit (optional)
  */
-productSchema.methods.setAttribute = function (
-  name,
-  value,
-  type = "string",
-  unit = null,
-) {
+productSchema.methods.setAttribute = function (name, value, type = 'string', unit = null) {
   const existingIndex = this.attributes.findIndex((a) => a.name === name);
   const attribute = { name, value, type, unit };
 
@@ -432,5 +421,5 @@ productSchema.methods.adjustStock = async function (quantity) {
   await this.save();
 };
 
-const Product = mongoose.model("Product", productSchema);
+const Product = mongoose.model('Product', productSchema);
 export default Product;

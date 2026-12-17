@@ -29,9 +29,27 @@ export const configSchema = Joi.object({
     'string.uri': 'RABBITMQ_URL must be a valid URI',
   }),
 
-  ALLOWED_ORIGINS: Joi.alternatives()
-    .try(Joi.string().valid('*'), Joi.array().items(Joi.string().uri()))
-    .default('*'),
+  // Comma-separated explicit allowlist; unset fails closed in production
+  // (see resolveCorsOptions in @ecommerce/common).
+  ALLOWED_ORIGINS: Joi.string().optional(),
+
+  // Shared auth: user JWT verification + internal service key.
+  // Required in production; test env uses deterministic dummy defaults
+  // in @ecommerce/common when unset.
+  JWT_SECRET: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional(),
+  }),
+  JWT_REFRESH_SECRET: Joi.string().optional(),
+  SERVICE_API_KEY: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional(),
+  }),
+
+  // Explicit opt-in for gateway mock mode; ignored in production.
+  PAYMENT_MOCK_MODE: Joi.string().valid('true', 'false').default('false'),
 
   // Payment Gateway Config
   RAZORPAY_KEY_ID: Joi.string().required().messages({
@@ -64,4 +82,4 @@ export const configSchema = Joi.object({
   DEFAULT_CURRENCY: Joi.string().default('INR'),
 
   DEFAULT_PROVIDER: Joi.string().valid('razorpay', 'stripe').default('razorpay'),
-}).unknown(false);
+}).unknown(true); // unrelated process.env keys are stripped in validateEnv

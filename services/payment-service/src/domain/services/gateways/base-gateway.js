@@ -13,8 +13,8 @@ export class BasePaymentGateway {
    * @param {Object} data - {amount, currency, orderId, userId, metadata}
    * @returns {Promise<Object>} provider-specific data
    */
-  async createPaymentIntent(data) {
-    throw new Error("createPaymentIntent must be implemented by subclass");
+  async createPaymentIntent(_data) {
+    throw new Error('createPaymentIntent must be implemented by subclass');
   }
 
   /**
@@ -22,8 +22,8 @@ export class BasePaymentGateway {
    * @param {String} providerPaymentId
    * @returns {Promise<Object>} {status, amount, currency, etc.}
    */
-  async getPaymentStatus(providerPaymentId) {
-    throw new Error("getPaymentStatus must be implemented by subclass");
+  async getPaymentStatus(_providerPaymentId) {
+    throw new Error('getPaymentStatus must be implemented by subclass');
   }
 
   /**
@@ -31,8 +31,8 @@ export class BasePaymentGateway {
    * @param {Object} params - {providerPaymentId, amount}
    * @returns {Promise<Object>}
    */
-  async capturePayment(params) {
-    throw new Error("capturePayment must be implemented by subclass");
+  async capturePayment(_params) {
+    throw new Error('capturePayment must be implemented by subclass');
   }
 
   /**
@@ -40,8 +40,8 @@ export class BasePaymentGateway {
    * @param {Object} params - {providerPaymentId, amount, reason}
    * @returns {Promise<Object>}
    */
-  async refundPayment(params) {
-    throw new Error("refundPayment must be implemented by subclass");
+  async refundPayment(_params) {
+    throw new Error('refundPayment must be implemented by subclass');
   }
 
   /**
@@ -50,8 +50,8 @@ export class BasePaymentGateway {
    * @param {Object} headers - HTTP headers (for signatures)
    * @returns {Promise<Object>} {eventType, providerPaymentId, providerOrderId, status, amount, currency, raw}
    */
-  async handleWebhook(rawBody, headers) {
-    throw new Error("handleWebhook must be implemented by subclass");
+  async handleWebhook(_rawBody, _headers) {
+    throw new Error('handleWebhook must be implemented by subclass');
   }
 
   /**
@@ -61,8 +61,8 @@ export class BasePaymentGateway {
    * @param {String} secret
    * @returns {Boolean}
    */
-  verifySignature(rawBody, signature, secret) {
-    throw new Error("verifySignature must be implemented by subclass");
+  verifySignature(_rawBody, _signature, _secret) {
+    throw new Error('verifySignature must be implemented by subclass');
   }
 }
 

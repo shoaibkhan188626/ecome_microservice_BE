@@ -1,6 +1,6 @@
-import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
-import { MeterProvider } from "@opentelemetry/sdk-metrics";
-import { Resource } from "@opentelemetry/resources";
+import { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
+import { MeterProvider } from '@opentelemetry/sdk-metrics';
+import { Resource } from '@opentelemetry/resources';
 
 let meterProvider = null;
 let prometheusExporter = null;
@@ -17,17 +17,15 @@ export const initTracing = (serviceName, port = 9090) => {
 
   // Create Prometheus exporter
   prometheusExporter = new PrometheusExporter({ port }, () => {
-    console.log(
-      `✅ Prometheus metrics available at http://localhost:${port}/metrics`,
-    );
+    console.log(`✅ Prometheus metrics available at http://localhost:${port}/metrics`);
   });
 
   // Create meter provider with resource attributes
   meterProvider = new MeterProvider({
     resource: new Resource({
-      "service.name": serviceName,
-      "service.version": "1.0.0",
-      "deployment.environment": process.env.NODE_ENV || "development",
+      'service.name': serviceName,
+      'service.version': '1.0.0',
+      'deployment.environment': process.env.NODE_ENV || 'development',
     }),
     readers: [prometheusExporter],
   });
@@ -46,7 +44,7 @@ export const initTracing = (serviceName, port = 9090) => {
 export const shutdownTracing = async () => {
   if (meterProvider) {
     await meterProvider.shutdown();
-    console.log("Metrics shut down");
+    console.log('Metrics shut down');
     meterProvider = null;
     prometheusExporter = null;
     meter = null;
@@ -58,7 +56,7 @@ export const shutdownTracing = async () => {
  */
 export const getMeter = () => {
   if (!meter) {
-    throw new Error("Metrics not initialized. Call initTracing() first.");
+    throw new Error('Metrics not initialized. Call initTracing() first.');
   }
   return meter;
 };

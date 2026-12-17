@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * Payment Model
@@ -22,7 +22,7 @@ const paymentSchema = new mongoose.Schema(
 
     provider: {
       type: String,
-      enum: ["razorpay", "stripe"],
+      enum: ['razorpay', 'stripe'],
       required: true,
       index: true,
     },
@@ -46,7 +46,7 @@ const paymentSchema = new mongoose.Schema(
 
     currency: {
       type: String,
-      default: "INR",
+      default: 'INR',
       uppercase: true,
     },
 
@@ -54,17 +54,17 @@ const paymentSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: [
-        "created",
-        "pending",
-        "authorized",
-        "succeeded",
-        "captured",
-        "failed",
-        "refunded",
-        "partially_refunded",
-        "cancelled",
+        'created',
+        'pending',
+        'authorized',
+        'succeeded',
+        'captured',
+        'failed',
+        'refunded',
+        'partially_refunded',
+        'cancelled',
       ],
-      default: "created",
+      default: 'created',
       index: true,
     },
     errorCode: String,
@@ -116,6 +116,6 @@ paymentSchema.methods.addLog = function (event, details = null) {
   this.logs.push({ at: new Date(), event, details });
 };
 
-const Payment = mongoose.model("Payment", paymentSchema);
+const Payment = mongoose.model('Payment', paymentSchema);
 
 export default Payment;

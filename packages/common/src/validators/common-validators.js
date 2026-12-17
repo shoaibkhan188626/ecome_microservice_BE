@@ -26,7 +26,7 @@ export const validators = {
   },
 
   isPositiveNumber(value) {
-    return typeof value === "number" && value > 0;
+    return typeof value === 'number' && value > 0;
   },
 
   isValidMongoId(id) {
@@ -34,7 +34,7 @@ export const validators = {
   },
 
   sanitizeString(str, maxLength = 255) {
-    if (typeof str !== "string") return "";
+    if (typeof str !== 'string') return '';
     return str.trim().substring(0, maxLength);
   },
 

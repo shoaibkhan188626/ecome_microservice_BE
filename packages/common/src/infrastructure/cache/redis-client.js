@@ -1,4 +1,4 @@
-import Redis from "ioredis";
+import Redis from 'ioredis';
 
 /**
  * Shared Redis Client Factory
@@ -21,24 +21,24 @@ export class RedisClient {
         },
       });
 
-      this.client.on("connect", () => {
-        this.logger.info("✅ Redis connected successfully");
+      this.client.on('connect', () => {
+        this.logger.info('✅ Redis connected successfully');
         this.isConnected = true;
       });
 
-      this.client.on("error", (err) => {
-        this.logger.error("❌ Redis connection error:", err);
+      this.client.on('error', (err) => {
+        this.logger.error('❌ Redis connection error:', err);
         this.isConnected = false;
       });
 
-      this.client.on("close", () => {
-        this.logger.warn("⚠️  Redis connection closed");
+      this.client.on('close', () => {
+        this.logger.warn('⚠️  Redis connection closed');
         this.isConnected = false;
       });
 
       return this.client;
     } catch (error) {
-      this.logger.error("Failed to create Redis client:", error);
+      this.logger.error('Failed to create Redis client:', error);
       throw error;
     }
   }
@@ -55,7 +55,7 @@ export class RedisClient {
   async set(key, value, ttl = 3600) {
     try {
       if (ttl) {
-        await this.client.set(key, value, "EX", ttl);
+        await this.client.set(key, value, 'EX', ttl);
       } else {
         await this.client.set(key, value);
       }
@@ -75,14 +75,14 @@ export class RedisClient {
   async disconnect() {
     if (this.client) {
       await this.client.quit();
-      this.logger.info("👋 Redis connection closed");
+      this.logger.info('👋 Redis connection closed');
     }
   }
 
   getStatus() {
     return {
       isConnected: this.isConnected,
-      status: this.client?.status || "disconnected",
+      status: this.client?.status || 'disconnected',
     };
   }
 }

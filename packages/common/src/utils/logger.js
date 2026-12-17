@@ -75,7 +75,7 @@ const devFormat = winston.format.printf(
     }
 
     // Filter out noise
-    const { env, splat, ...cleanMeta } = meta;
+    const { env: _env, splat: _splat, ...cleanMeta } = meta;
     if (Object.keys(cleanMeta).length > 0) {
       log += `\n\nCONTEXT DATA:\n${JSON.stringify(cleanMeta, null, 2)}`;
     }
@@ -97,13 +97,23 @@ const devFormat = winston.format.printf(
  * @param {string} options.logDir - Directory for log files (default: "logs")
  * @returns {object} Enhanced logger instance with child() support
  */
-export const createLogger = ({
-  serviceName,
-  logLevel = 'info',
-  isProduction = false,
-  silent = false,
-  logDir = 'logs',
-} = {}) => {
+// Canonical: createLogger({ serviceName, logLevel, isProduction, silent, logDir })
+// Legacy positional form used across services, kept working:
+//   createLogger(serviceName, logLevel?, isProduction?)
+export const createLogger = (optionsOrServiceName = {}, logLevelArg, isProductionArg) => {
+  const {
+    serviceName,
+    logLevel = 'info',
+    isProduction = false,
+    silent = process.env.NODE_ENV === 'test',
+    logDir = 'logs',
+  } = typeof optionsOrServiceName === 'string'
+    ? {
+        serviceName: optionsOrServiceName,
+        logLevel: logLevelArg || 'info',
+        isProduction: Boolean(isProductionArg),
+      }
+    : optionsOrServiceName;
   const logger = winston.createLogger({
     level: logLevel,
     silent,

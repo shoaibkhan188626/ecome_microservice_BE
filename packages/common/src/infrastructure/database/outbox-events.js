@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 const outboxEventSchema = new mongoose.Schema(
   {
@@ -38,8 +38,8 @@ const outboxEventSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "published", "failed"],
-      default: "pending",
+      enum: ['pending', 'published', 'failed'],
+      default: 'pending',
       index: true,
     },
 
@@ -64,7 +64,7 @@ const outboxEventSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    collection: "outbox_events",
+    collection: 'outbox_events',
   },
 );
 
@@ -75,7 +75,7 @@ outboxEventSchema.index({ aggregateType: 1, aggregateId: 1 });
 // Static methods
 outboxEventSchema.statics.findPending = function (limit = 100) {
   return this.find({
-    status: { $in: ["pending", "failed"] },
+    status: { $in: ['pending', 'failed'] },
     retryCount: { $lt: 5 },
     nextAttemptAt: { $lte: new Date() },
   })
@@ -83,5 +83,5 @@ outboxEventSchema.statics.findPending = function (limit = 100) {
     .limit(limit);
 };
 
-const OutboxEvent = mongoose.model("OutboxEvent", outboxEventSchema);
+const OutboxEvent = mongoose.model('OutboxEvent', outboxEventSchema);
 export default OutboxEvent;

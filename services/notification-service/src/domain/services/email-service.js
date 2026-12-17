@@ -1,13 +1,9 @@
-import nodemailer from "nodemailer";
-import { createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
-import { emailTemplates } from "../../templates/email-templates.js";
+import nodemailer from 'nodemailer';
+import { createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
+import { emailTemplates } from '../../templates/email-templates.js';
 
-const logger = createLogger(
-  "notification-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('notification-service', config.logLevel, config.isProduction);
 
 /**
  * Email service using nodemailer
@@ -36,9 +32,9 @@ class EmailService {
         },
       });
 
-      logger.info("Email service initialized");
+      logger.info('Email service initialized');
     } catch (error) {
-      logger.error("Email service initialization failed:", error);
+      logger.error('Email service initialization failed:', error);
     }
   }
 
@@ -62,7 +58,7 @@ class EmailService {
 
       return await this.sendEmail(to, subject, html, text);
     } catch (error) {
-      logger.error("Send template email error:", error);
+      logger.error('Send template email error:', error);
       throw error;
     }
   }
@@ -79,7 +75,7 @@ class EmailService {
   async sendEmail(to, subject, html, text = null) {
     try {
       if (!this.transporter) {
-        throw new Error("Email transporter not initialized");
+        throw new Error('Email transporter not initialized');
       }
 
       const mailOptions = {
@@ -100,7 +96,7 @@ class EmailService {
         response: info.response,
       };
     } catch (error) {
-      logger.error("Send email error:", error);
+      logger.error('Send email error:', error);
       throw error;
     }
   }
@@ -157,10 +153,10 @@ class EmailService {
       }
 
       await this.transporter.verify();
-      logger.info("Email configuration verified");
+      logger.info('Email configuration verified');
       return true;
     } catch (error) {
-      logger.error("Email verification failed", error);
+      logger.error('Email verification failed', error);
       return false;
     }
   }
@@ -173,8 +169,8 @@ class EmailService {
 
   stripHtml(html) {
     return html
-      .replace(/<[^>]*>/g, "")
-      .replace(/\s+/g, " ")
+      .replace(/<[^>]*>/g, '')
+      .replace(/\s+/g, ' ')
       .trim();
   }
 }

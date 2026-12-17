@@ -1,11 +1,7 @@
-import { ResponseHandler, createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import { ResponseHandler, createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "order-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('order-service', config.logLevel, config.isProduction);
 
 class OrderController {
   constructor(orderService) {
@@ -22,38 +18,32 @@ class OrderController {
       const userId = req.user?.id;
 
       if (!userId) {
-        return ResponseHandler.error(
-          res,
-          "UNAUTHORIZED",
-          "User authentication required",
-          401,
-        );
+        return ResponseHandler.error(res, 'UNAUTHORIZED', 'User authentication required', 401);
       }
 
-      const { shippingAddress, billingAddress, paymentMethod, shippingMethod } =
-        req.body;
+      const { shippingAddress, billingAddress, paymentMethod, shippingMethod } = req.body;
 
       //Validation
       const errors = [];
 
       if (!shippingAddress) {
         errors.push({
-          field: "shippingAddress",
-          message: "Shipping address is required",
+          field: 'shippingAddress',
+          message: 'Shipping address is required',
         });
       }
 
       if (!billingAddress) {
         errors.push({
-          field: "billingAddress",
-          message: "Billing address is required",
+          field: 'billingAddress',
+          message: 'Billing address is required',
         });
       }
 
       if (!paymentMethod) {
         errors.push({
-          field: "paymentMethod",
-          message: "Payment method is required",
+          field: 'paymentMethod',
+          message: 'Payment method is required',
         });
       }
 
@@ -62,7 +52,7 @@ class OrderController {
       }
 
       //idempotency key from header
-      const idempotencyKey = req.headers["idempotency-key"];
+      const idempotencyKey = req.headers['idempotency-key'];
 
       const order = await this.orderService.createOrder(
         userId,
@@ -71,32 +61,22 @@ class OrderController {
           billingAddress,
           paymentMethod,
           shippingMethod,
-          token: req.headers.authorization?.split(" ")[1],
+          token: req.headers.authorization?.split(' ')[1],
         },
         idempotencyKey,
       );
       return ResponseHandler.success(res, order, 201);
     } catch (error) {
-      logger.error("Create order controller error:", error);
+      logger.error('Create order controller error:', error);
 
-      if (error.message.includes("Cart is empty")) {
-        return ResponseHandler.error(res, "EMPTY_CART", error.message, 400);
+      if (error.message.includes('Cart is empty')) {
+        return ResponseHandler.error(res, 'EMPTY_CART', error.message, 400);
       }
 
-      if (error.message.includes("Insufficient stock")) {
-        return ResponseHandler.error(
-          res,
-          "INSUFFICIENT_STOCK",
-          error.message,
-          409,
-        );
+      if (error.message.includes('Insufficient stock')) {
+        return ResponseHandler.error(res, 'INSUFFICIENT_STOCK', error.message, 409);
       }
-      return ResponseHandler.error(
-        res,
-        "CREATE_ORDER_FAILED",
-        error.message,
-        400,
-      );
+      return ResponseHandler.error(res, 'CREATE_ORDER_FAILED', error.message, 400);
     }
   }
 
@@ -112,37 +92,40 @@ class OrderController {
 
       if (!paymentId) {
         return ResponseHandler.validationError(res, [
-          { field: "paymentId", message: "Payment ID is required" },
+          { field: 'paymentId', message: 'Payment ID is required' },
         ]);
       }
 
-      const order = await this.orderService.processPayment(orderId, {
-        paymentId,
-        ...paymentData,
-      });
+      const order = await this.orderService.processPayment(
+        orderId,
+        { paymentId, ...paymentData },
+        { userId: req.user?.id, role: req.user?.role },
+      );
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Process payment controller error:", error);
+      logger.error('Process payment controller error:', error);
 
-      if (error.message.includes("not found")) {
-        return ResponseHandler.notFound(res, "Order");
+      if (error.message.includes('not found')) {
+        return ResponseHandler.notFound(res, 'Order');
       }
 
-      if (error.message.includes("Payment failed")) {
-        return ResponseHandler.error(res, "PAYMENT_FAILED", error.message, 402);
+      if (error.message.includes('Access denied')) {
+        return ResponseHandler.error(res, 'FORBIDDEN', error.message, 403);
       }
 
-      if (error.message.includes("Cannot process payment")) {
-        return ResponseHandler.error(res, "INVALID_STATE", error.message, 400);
+      if (
+        error.message.includes('Payment failed') ||
+        error.message.includes('Payment verification')
+      ) {
+        return ResponseHandler.error(res, 'PAYMENT_FAILED', error.message, 402);
       }
 
-      return ResponseHandler.error(
-        res,
-        "PAYMENT_PROCESSING_FAILED",
-        error.message,
-        500,
-      );
+      if (error.message.includes('Cannot process payment')) {
+        return ResponseHandler.error(res, 'INVALID_STATE', error.message, 400);
+      }
+
+      return ResponseHandler.error(res, 'PAYMENT_PROCESSING_FAILED', error.message, 500);
     }
   }
 
@@ -160,8 +143,8 @@ class OrderController {
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Get order controller error:", error);
-      return ResponseHandler.notFound(res, "Order");
+      logger.error('Get order controller error:', error);
+      return ResponseHandler.notFound(res, 'Order');
     }
   }
 
@@ -179,8 +162,8 @@ class OrderController {
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Get order by number error:", error);
-      return ResponseHandler.notFound(res, "Order");
+      logger.error('Get order by number error:', error);
+      return ResponseHandler.notFound(res, 'Order');
     }
   }
 
@@ -194,20 +177,15 @@ class OrderController {
       const userId = req.user?.id;
 
       if (!userId) {
-        return ResponseHandler.error(
-          res,
-          "UNAUTHORIZED",
-          "USer authentication required",
-          401,
-        );
+        return ResponseHandler.error(res, 'UNAUTHORIZED', 'USer authentication required', 401);
       }
 
       const options = {
         status: req.query.status,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
-        sort: req.query.sort || "createdAt",
-        order: req.query.order || "desc",
+        sort: req.query.sort || 'createdAt',
+        order: req.query.order || 'desc',
       };
 
       const result = await this.orderService.getUserOrders(userId, options);
@@ -220,8 +198,8 @@ class OrderController {
         result.pagination.total,
       );
     } catch (error) {
-      logger.error("Get my orders error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get my orders error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -237,8 +215,8 @@ class OrderController {
         paymentStatus: req.query.paymentStatus,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
-        sort: req.query.sort || "createdAt",
-        order: req.query.order || "desc",
+        sort: req.query.sort || 'createdAt',
+        order: req.query.order || 'desc',
         search: req.query.search,
       };
 
@@ -252,8 +230,8 @@ class OrderController {
         result.pagination.total,
       );
     } catch (error) {
-      logger.error("Get all orders error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get all orders error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -267,24 +245,21 @@ class OrderController {
       const { orderId } = req.params;
       const performedBy = req.user?.id;
 
-      const order = await this.orderService.startProcessing(
-        orderId,
-        performedBy,
-      );
+      const order = await this.orderService.startProcessing(orderId, performedBy);
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Start processing error:", error);
+      logger.error('Start processing error:', error);
 
-      if (error.message.includes("not found")) {
-        return ResponseHandler.notFound(res, "Order");
+      if (error.message.includes('not found')) {
+        return ResponseHandler.notFound(res, 'Order');
       }
 
-      if (error.message.includes("Cannot start processing")) {
-        return ResponseHandler.error(res, "INVALID_STATE", error.message, 400);
+      if (error.message.includes('Cannot start processing')) {
+        return ResponseHandler.error(res, 'INVALID_STATE', error.message, 400);
       }
 
-      return ResponseHandler.error(res, "PROCESS_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'PROCESS_FAILED', error.message, 400);
     }
   }
 
@@ -301,7 +276,7 @@ class OrderController {
 
       if (!trackingNumber) {
         return ResponseHandler.validationError(res, [
-          { field: "trackingNumber", message: "Tracking number is required" },
+          { field: 'trackingNumber', message: 'Tracking number is required' },
         ]);
       }
 
@@ -313,17 +288,17 @@ class OrderController {
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Ship order error:", error);
+      logger.error('Ship order error:', error);
 
-      if (error.message.includes("not found")) {
-        return ResponseHandler.notFound(res, "Order");
+      if (error.message.includes('not found')) {
+        return ResponseHandler.notFound(res, 'Order');
       }
 
-      if (error.message.includes("Cannot ship")) {
-        return ResponseHandler.error(res, "INVALID_STATE", error.message, 400);
+      if (error.message.includes('Cannot ship')) {
+        return ResponseHandler.error(res, 'INVALID_STATE', error.message, 400);
       }
 
-      return ResponseHandler.error(res, "SHIP_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'SHIP_FAILED', error.message, 400);
     }
   }
 
@@ -341,17 +316,17 @@ class OrderController {
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Deliver order error:", error);
+      logger.error('Deliver order error:', error);
 
-      if (error.message.includes("not found")) {
-        return ResponseHandler.notFound(res, "Order");
+      if (error.message.includes('not found')) {
+        return ResponseHandler.notFound(res, 'Order');
       }
 
-      if (error.message.includes("Cannot mark as delivered")) {
-        return ResponseHandler.error(res, "INVALID_STATE", error.message, 400);
+      if (error.message.includes('Cannot mark as delivered')) {
+        return ResponseHandler.error(res, 'INVALID_STATE', error.message, 400);
       }
 
-      return ResponseHandler.error(res, "DELIVER_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'DELIVER_FAILED', error.message, 400);
     }
   }
 
@@ -366,31 +341,27 @@ class OrderController {
       const { reason } = req.body;
       const performedBy = req.user?.id;
 
-      if (!user) {
+      if (!reason) {
         return ResponseHandler.validationError(res, [
-          { field: "reason", message: "Cancellation reason is required" },
+          { field: 'reason', message: 'Cancellation reason is required' },
         ]);
       }
 
-      const order = await this.orderService.cancelOrder(
-        orderId,
-        reason,
-        performedBy,
-      );
+      const order = await this.orderService.cancelOrder(orderId, reason, performedBy);
 
       return ResponseHandler.success(res, order);
     } catch (error) {
-      logger.error("Cancel order error:", error);
+      logger.error('Cancel order error:', error);
 
-      if (error.message.includes("not found")) {
-        return ResponseHandler.notFound(res, "Order");
+      if (error.message.includes('not found')) {
+        return ResponseHandler.notFound(res, 'Order');
       }
 
-      if (error.message.includes("Cannot cancel")) {
-        return ResponseHandler.error(res, "INVALID_STATE", error.message, 400);
+      if (error.message.includes('Cannot cancel')) {
+        return ResponseHandler.error(res, 'INVALID_STATE', error.message, 400);
       }
 
-      return ResponseHandler.error(res, "CANCEL_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'CANCEL_FAILED', error.message, 400);
     }
   }
 
@@ -412,8 +383,8 @@ class OrderController {
         history: order.stateHistory,
       });
     } catch (error) {
-      logger.error("Get order history error:", error);
-      return ResponseHandler.notFound(res, "Order");
+      logger.error('Get order history error:', error);
+      return ResponseHandler.notFound(res, 'Order');
     }
   }
 }

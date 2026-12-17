@@ -1,5 +1,5 @@
-import mongoose from "mongoose";
-import { OrderStates } from "../state-machine/order-state.js";
+import mongoose from 'mongoose';
+import { OrderStates } from '../state-machine/order-state.js';
 
 /**
  * order model with state machine
@@ -99,7 +99,7 @@ const addressSchema = new mongoose.Schema(
     country: {
       type: String,
       required: true,
-      default: "IN",
+      default: 'IN',
     },
 
     phone: {
@@ -135,7 +135,7 @@ const stateHistorySchema = new mongoose.Schema(
 
     performedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
     },
 
     reason: String,
@@ -188,7 +188,7 @@ const orderSchema = new mongoose.Schema(
 
     currency: {
       type: String,
-      default: "INR",
+      default: 'INR',
       uppercase: true,
     },
 
@@ -215,14 +215,14 @@ const orderSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ["card", "UPI", "bank_transfer", "cod"],
+      enum: ['card', 'UPI', 'bank_transfer', 'cod'],
       required: true,
     },
 
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "failed", "refunded"],
-      default: "pending",
+      enum: ['pending', 'paid', 'failed', 'refunded'],
+      default: 'pending',
       index: true,
     },
 
@@ -232,8 +232,8 @@ const orderSchema = new mongoose.Schema(
     //shipping
     shippingMethod: {
       type: String,
-      enum: ["standard", "express", "overnight"],
-      default: "standard",
+      enum: ['standard', 'express', 'overnight'],
+      default: 'standard',
     },
 
     trackingNumber: String,
@@ -281,10 +281,10 @@ orderSchema.index({ userId: 1, status: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ orderNumber: 1 });
 orderSchema.index({ createdAt: -1 });
-orderSchema.index({ "items.sku": 1 });
+orderSchema.index({ 'items.sku': 1 });
 orderSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-orderSchema.pre("save", async function () {
+orderSchema.pre('save', async function () {
   if (this.isNew && !this.orderNumber) {
     this.orderNumber = await this.constructor.generateOrderNumber();
   }
@@ -297,7 +297,7 @@ orderSchema.pre("save", async function () {
 
 orderSchema.statics.generateOrderNumber = async function () {
   const date = new Date();
-  const dateStr = date.toISOString().slice(0, 10).replace(/-/g, "");
+  const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '');
 
   let orderNumber;
   let attempts = 0;
@@ -313,7 +313,7 @@ orderSchema.statics.generateOrderNumber = async function () {
     }
     attempts++;
   }
-  throw new Error("Failed to generate unique order number");
+  throw new Error('Failed to generate unique order number');
 };
 
 /**
@@ -359,7 +359,7 @@ orderSchema.methods.transitionTo = function (
  */
 
 orderSchema.methods.canTransitionTo = function (event) {
-  const { canTransition } = require("../state-machine/order-state.js");
+  const { canTransition } = require('../state-machine/order-state.js');
   return canTransition(this.status, event);
 };
 
@@ -367,13 +367,10 @@ orderSchema.methods.canTransitionTo = function (event) {
  * Instance method : calculate totals
  */
 orderSchema.methods.calculateTotals = function () {
-  this.subtotal = this.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
+  this.subtotal = this.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   this.total = this.subtotal + this.tax + this.shippingCost - this.discount;
 };
 
-const Order = mongoose.model("Order", orderSchema);
+const Order = mongoose.model('Order', orderSchema);
 
 export default Order;

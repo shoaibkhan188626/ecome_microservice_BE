@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * Notification Model - Audit trail for all notifications
@@ -32,18 +32,18 @@ const notificationSchema = new mongoose.Schema(
     type: {
       type: String,
       enum: [
-        "welcome",
-        "email_verification",
-        "password_reset",
-        "order_confirmation",
-        "order_shipped",
-        "order_delivered",
-        "order_cancelled",
-        "payment_success",
-        "payment_failed",
-        "low_stock_alert",
-        "promotional",
-        "custom",
+        'welcome',
+        'email_verification',
+        'password_reset',
+        'order_confirmation',
+        'order_shipped',
+        'order_delivered',
+        'order_cancelled',
+        'payment_success',
+        'payment_failed',
+        'low_stock_alert',
+        'promotional',
+        'custom',
       ],
       required: true,
       index: true,
@@ -51,7 +51,7 @@ const notificationSchema = new mongoose.Schema(
 
     channel: {
       type: String,
-      enum: ["email", "sms", "push", "in_app"],
+      enum: ['email', 'sms', 'push', 'in_app'],
       required: true,
       index: true,
     },
@@ -73,8 +73,8 @@ const notificationSchema = new mongoose.Schema(
     //delivery status
     status: {
       type: String,
-      enum: ["pending", "sent", "delivered", "failed", "retrying"],
-      default: "pending",
+      enum: ['pending', 'sent', 'delivered', 'failed', 'retrying'],
+      default: 'pending',
       index: true,
     },
 
@@ -114,8 +114,8 @@ const notificationSchema = new mongoose.Schema(
     //priority
     priority: {
       type: String,
-      enum: ["low", "normal", "high", "urgent"],
-      default: "normal",
+      enum: ['low', 'normal', 'high', 'urgent'],
+      default: 'normal',
       index: true,
     },
 
@@ -163,8 +163,8 @@ notificationSchema.statics.findByUser = function (userId, options = {}) {
  */
 notificationSchema.statics.findForRetry = function (maxRetriesDefault = 3) {
   return this.find({
-    status: { $in: ["failed", "retrying"] },
-    $expr: { $lt: ["$retryCount", { $ifNull: ["$maxRetries", maxRetriesDefault] }] },
+    status: { $in: ['failed', 'retrying'] },
+    $expr: { $lt: ['$retryCount', { $ifNull: ['$maxRetries', maxRetriesDefault] }] },
   }).sort({ createdAt: 1 });
 };
 
@@ -176,7 +176,7 @@ notificationSchema.methods.markAsSent = async function (
   providerId = null,
   providerResponse = null,
 ) {
-  this.status = "sent";
+  this.status = 'sent';
   this.sentAt = new Date();
   this.providerId = providerId;
   this.providerResponse = providerResponse;
@@ -188,7 +188,7 @@ notificationSchema.methods.markAsSent = async function (
  */
 
 notificationSchema.methods.markAsDelivered = async function () {
-  this.status = "delivered";
+  this.status = 'delivered';
   this.deliveredAt = new Date();
   await this.save();
 };
@@ -198,7 +198,7 @@ notificationSchema.methods.markAsDelivered = async function () {
  */
 
 notificationSchema.methods.markAsFailed = async function (errorMessage) {
-  this.status = "failed";
+  this.status = 'failed';
   this.failedAt = new Date();
   this.errorMessage = errorMessage;
   await this.save();
@@ -211,9 +211,9 @@ notificationSchema.methods.markAsFailed = async function (errorMessage) {
 notificationSchema.methods.incrementRetry = async function () {
   this.retryCount += 1;
   this.lastRetryAt = new Date();
-  this.status = this.retryCount >= this.maxRetries ? "failed" : "retrying";
+  this.status = this.retryCount >= this.maxRetries ? 'failed' : 'retrying';
   await this.save();
 };
 
-const Notification = mongoose.model("Notification", notificationSchema);
+const Notification = mongoose.model('Notification', notificationSchema);
 export default Notification;

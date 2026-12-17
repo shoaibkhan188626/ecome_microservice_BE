@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * Shared MongoDB Connection Factory
@@ -24,13 +24,13 @@ export class MongoConnection {
       await mongoose.connect(mongoUri, options);
 
       this.isConnected = true;
-      this.logger.info("✅ MongoDB connected successfully");
+      this.logger.info('✅ MongoDB connected successfully');
       this.logger.info(`📊 Database: ${mongoose.connection.name}`);
       this.logger.info(`🔗 Host: ${mongoose.connection.host}`);
 
       this.setupEventHandlers();
     } catch (error) {
-      this.logger.error("❌ MongoDB connection error:", error.message);
+      this.logger.error('❌ MongoDB connection error:', error.message);
 
       if (retryCount < this.maxRetries) {
         this.logger.info(
@@ -39,28 +39,28 @@ export class MongoConnection {
         await new Promise((resolve) => setTimeout(resolve, this.retryDelay));
         return this.connect(mongoUri, retryCount + 1);
       } else {
-        this.logger.error("💥 Max retry attempts reached. Exiting...");
+        this.logger.error('💥 Max retry attempts reached. Exiting...');
         process.exit(1);
       }
     }
   }
 
   setupEventHandlers() {
-    mongoose.connection.on("disconnected", () => {
-      this.logger.warn("⚠️  MongoDB disconnected");
+    mongoose.connection.on('disconnected', () => {
+      this.logger.warn('⚠️  MongoDB disconnected');
       this.isConnected = false;
     });
 
-    mongoose.connection.on("reconnected", () => {
-      this.logger.info("🔄 MongoDB reconnected");
+    mongoose.connection.on('reconnected', () => {
+      this.logger.info('🔄 MongoDB reconnected');
       this.isConnected = true;
     });
 
-    mongoose.connection.on("error", (error) => {
-      this.logger.error("❌ MongoDB error:", error);
+    mongoose.connection.on('error', (error) => {
+      this.logger.error('❌ MongoDB error:', error);
     });
 
-    process.on("SIGINT", async () => {
+    process.on('SIGINT', async () => {
       await this.disconnect();
       process.exit(0);
     });
@@ -69,10 +69,10 @@ export class MongoConnection {
   async disconnect() {
     try {
       await mongoose.connection.close();
-      this.logger.info("👋 MongoDB connection closed");
+      this.logger.info('👋 MongoDB connection closed');
       this.isConnected = false;
     } catch (error) {
-      this.logger.error("Error closing MongoDB connection:", error);
+      this.logger.error('Error closing MongoDB connection:', error);
     }
   }
 

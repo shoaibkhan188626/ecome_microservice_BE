@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "REDIS_URL", "RABBITMQ_URL"];
+    return ['PORT', 'REDIS_URL', 'RABBITMQ_URL'];
   }
 
   get redisUrl() {
@@ -24,13 +24,13 @@ class Config extends BaseConfig {
 
   get services() {
     return {
-      auth: process.env.AUTH_SERVICE_URL || "http://localhost:3001",
-      catalog: process.env.CATALOG_SERVICE_URL || "http://localhost:3002",
-      inventory: process.env.INVENTORY_SERVICE_URL || "http://localhost:3003",
-      cart: process.env.CART_SERVICE_URL || "http://localhost:3004",
-      order: process.env.ORDER_SERVICE_URL || "http://localhost:3005",
-      notification:
-        process.env.NOTIFICATION_SERVICE_URL || "http://localhost:3006",
+      auth: process.env.AUTH_SERVICE_URL || 'http://localhost:3001',
+      catalog: process.env.CATALOG_SERVICE_URL || 'http://localhost:3002',
+      inventory: process.env.INVENTORY_SERVICE_URL || 'http://localhost:3003',
+      cart: process.env.CART_SERVICE_URL || 'http://localhost:3004',
+      order: process.env.ORDER_SERVICE_URL || 'http://localhost:3005',
+      payment: process.env.PAYMENT_SERVICE_URL || 'http://localhost:3006',
+      notification: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:3007',
     };
   }
 }

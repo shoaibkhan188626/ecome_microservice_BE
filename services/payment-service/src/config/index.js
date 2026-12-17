@@ -1,7 +1,7 @@
 import { BaseConfig } from '@ecommerce/common';
 import { configSchema } from './config-schema.js';
 
-class Config extends BaseConfig {
+export class Config extends BaseConfig {
   constructor() {
     super();
     this.validateEnv();
@@ -11,6 +11,8 @@ class Config extends BaseConfig {
     const { error, value } = configSchema.validate(process.env, {
       abortEarly: false,
       convert: true,
+      // process.env always contains unrelated variables; validate only ours.
+      stripUnknown: true,
     });
 
     if (error) {
@@ -43,7 +45,7 @@ class Config extends BaseConfig {
   }
 
   get isDevelopment() {
-    return this.nodeEnv !== 'production';
+    return this.nodeEnv === 'development';
   }
 
   get isProduction() {
@@ -67,7 +69,13 @@ class Config extends BaseConfig {
   }
 
   get allowedOrigins() {
-    return this._validatedEnv.ALLOWED_ORIGINS;
+    const origins = this._validatedEnv.ALLOWED_ORIGINS;
+    if (Array.isArray(origins)) return origins;
+    if (!origins || origins === '*') return '*';
+    return origins
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
   }
 
   get razorPay() {
@@ -92,6 +100,12 @@ class Config extends BaseConfig {
 
   get defaultProvider() {
     return this._validatedEnv.DEFAULT_PROVIDER;
+  }
+
+  get allowMockPayments() {
+    // Mock gateways fabricate success/capture/refund results, so they
+    // are only available with an explicit flag outside production.
+    return this.nodeEnv !== 'production' && this._validatedEnv.PAYMENT_MOCK_MODE === 'true';
   }
 
   get isStripeEnabled() {

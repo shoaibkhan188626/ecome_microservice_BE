@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * Cart Model (MongoDB) - Persistent cart for logged-in users
@@ -90,7 +90,7 @@ const cartSchema = new mongoose.Schema(
         amount: Number,
         type: {
           type: String,
-          enum: ["percentage", "fixed"],
+          enum: ['percentage', 'fixed'],
         },
       },
     ],
@@ -131,16 +131,10 @@ cartSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // TTL index
 /**
  * Pre-save hook: Calculate totals
  */
-cartSchema.pre("save", function () {
+cartSchema.pre('save', function () {
   this.itemCount = this.items.reduce((sum, item) => sum + item.quantity, 0);
-  this.subtotal = this.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
-  this.discountTotal = this.discounts.reduce(
-    (sum, discount) => sum + discount.amount,
-    0,
-  );
+  this.subtotal = this.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  this.discountTotal = this.discounts.reduce((sum, discount) => sum + discount.amount, 0);
   this.total = Math.max(0, this.subtotal - this.discountTotal);
 });
 
@@ -176,11 +170,7 @@ cartSchema.methods.addItem = function (item) {
 /**
  * Instance method: Update item quantity
  */
-cartSchema.methods.updateItemQuantity = function (
-  productId,
-  variantId,
-  quantity,
-) {
+cartSchema.methods.updateItemQuantity = function (productId, variantId, quantity) {
   const item = this.items.find(
     (i) =>
       i.productId.toString() === productId.toString() &&
@@ -219,6 +209,6 @@ cartSchema.methods.clearCart = function () {
   this.discounts = [];
 };
 
-const Cart = mongoose.model("Cart", cartSchema);
+const Cart = mongoose.model('Cart', cartSchema);
 
 export default Cart;

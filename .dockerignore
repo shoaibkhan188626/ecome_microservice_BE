@@ -1,28 +1,56 @@
-# .dockerignore
+# Build context is the monorepo root. Dockerfiles copy only explicit
+# paths, but keep secrets and local state out of the context entirely.
 
-# Ignore Git history
+# VCS / tooling
 .git
-.gitignore
+.github
+.husky
+.vscode
+.idea
+.editorconfig
 
-# Ignore local environment variables
+# Secrets / environment — never bake into images
 .env
-*.env.local
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*service-account*.json
 
-# Ignore IDE and OS files
-.vscode/
-.idea/
-.DS_Store
+# Dependencies / build output (installed fresh in the image)
+node_modules
+**/node_modules
+.turbo
+**/.turbo
+coverage
+**/coverage
+dist
+**/dist
 
-# Ignore logs and test reports
-logs/
-coverage/
+# Logs / local state
+logs
+**/logs
+*.log
 npm-debug.log*
+pnpm-debug.log*
 
-# CRITICAL: Ignore the root node_modules. Docker will install its own.
-# The '!' negates the rule, but it's safer to be explicit.
-node_modules/
+# Tests and docs are not needed at runtime
+tests
+**/tests
+**/*.test.js
+**/vitest.config.js
+docs
+monitoring
+deploy
+*.md
+!README.md
 
-# Do NOT ignore the source code!
-# The following lines are intentionally left out:
-# !packages/
-# !services/
+# OS noise
+.DS_Store
+Thumbs.db

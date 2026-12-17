@@ -1,23 +1,23 @@
-import axios from "axios";
-import crypto from "crypto";
-import { PaymentGateway } from "./payment-gateway.js";
+import axios from 'axios';
+import crypto from 'crypto';
+import { PaymentGateway } from './payment-gateway.js';
 
 export class RazorpayAdapter extends PaymentGateway {
   constructor(config) {
     super(config);
-    this.provider = "razorpay";
+    this.provider = 'razorpay';
     this.keyId = config.keyId;
     this.keySecret = config.keySecret;
     this.webhookSecret = config.webhookSecret;
 
     this.httpClient = axios.create({
-      baseURL: "https://api.razorpay.com/v1",
+      baseURL: 'https://api.razorpay.com/v1',
       auth: {
         username: this.keyId,
         password: this.keySecret,
       },
       headers: {
-        "Content-Type": "application/json",
+        'Content-Type': 'application/json',
       },
     });
   }
@@ -28,15 +28,9 @@ export class RazorpayAdapter extends PaymentGateway {
    */
   async createPayment(paymentData) {
     try {
-      const {
-        amount,
-        currency = "INR",
-        orderId,
-        customer,
-        notes = {},
-      } = paymentData;
+      const { amount, currency = 'INR', orderId, customer, notes = {} } = paymentData;
 
-      const response = await this.httpClient.post("/orders", {
+      const response = await this.httpClient.post('/orders', {
         amount: Math.round(amount * 100), // Convert to paise
         currency: currency.toUpperCase(),
         receipt: orderId,
@@ -68,8 +62,7 @@ export class RazorpayAdapter extends PaymentGateway {
    */
   async verifyPayment(paymentData) {
     try {
-      const { razorpayOrderId, razorpayPaymentId, razorpaySignature } =
-        paymentData;
+      const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = paymentData;
 
       // Verify signature first
       const isValid = this.verifyWebhookSignature(
@@ -78,14 +71,14 @@ export class RazorpayAdapter extends PaymentGateway {
       );
 
       if (!isValid) {
-        throw new Error("Invalid payment signature");
+        throw new Error('Invalid payment signature');
       }
 
       // Fetch payment details from Razorpay
       const payment = await this.getPaymentStatus(razorpayPaymentId);
 
       return {
-        success: payment.status === "captured",
+        success: payment.status === 'captured',
         paymentId: razorpayPaymentId,
         orderId: razorpayOrderId,
         status: payment.status,
@@ -105,12 +98,9 @@ export class RazorpayAdapter extends PaymentGateway {
    */
   async capturePayment(paymentId, amount) {
     try {
-      const response = await this.httpClient.post(
-        `/payments/${paymentId}/capture`,
-        {
-          amount: Math.round(amount * 100),
-        },
-      );
+      const response = await this.httpClient.post(`/payments/${paymentId}/capture`, {
+        amount: Math.round(amount * 100),
+      });
 
       return {
         paymentId: response.data.id,
@@ -135,10 +125,7 @@ export class RazorpayAdapter extends PaymentGateway {
         payload.amount = Math.round(amount * 100);
       }
 
-      const response = await this.httpClient.post(
-        `/payments/${paymentId}/refund`,
-        payload,
-      );
+      const response = await this.httpClient.post(`/payments/${paymentId}/refund`, payload);
 
       return {
         refundId: response.data.id,
@@ -186,15 +173,12 @@ export class RazorpayAdapter extends PaymentGateway {
   verifyWebhookSignature(payload, signature) {
     try {
       const expectedSignature = crypto
-        .createHmac("sha256", this.webhookSecret || this.keySecret)
+        .createHmac('sha256', this.webhookSecret || this.keySecret)
         .update(payload)
-        .digest("hex");
+        .digest('hex');
 
-      return crypto.timingSafeEqual(
-        Buffer.from(expectedSignature),
-        Buffer.from(signature),
-      );
-    } catch (error) {
+      return crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature));
+    } catch {
       return false;
     }
   }
@@ -204,11 +188,11 @@ export class RazorpayAdapter extends PaymentGateway {
    */
   mapStatus(razorpayStatus) {
     const statusMap = {
-      created: "pending",
-      authorized: "authorized",
-      captured: "completed",
-      refunded: "refunded",
-      failed: "failed",
+      created: 'pending',
+      authorized: 'authorized',
+      captured: 'completed',
+      refunded: 'refunded',
+      failed: 'failed',
     };
     return statusMap[razorpayStatus] || razorpayStatus;
   }

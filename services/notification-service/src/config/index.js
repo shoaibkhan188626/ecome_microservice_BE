@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "MONGODB_URI", "RABBITMQ_URL"];
+    return ['PORT', 'MONGODB_URI', 'RABBITMQ_URL'];
   }
 
   get port() {
@@ -25,19 +25,18 @@ class Config extends BaseConfig {
     return {
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT, 10) || 587,
-      secure: process.env.SMTP_SECURE === "true",
+      secure: process.env.SMTP_SECURE === 'true',
       user: process.env.SMTP_USER,
       password: process.env.SMTP_PASSWORD,
-      from: process.env.EMAIL_FROM || "E-commerce <noreply@ecommerce.com>",
+      from: process.env.EMAIL_FROM || 'E-commerce <noreply@ecommerce.com>',
     };
   }
 
   // SMS Configuration (Fonoster primary, Twilio fallback)
   get sms() {
     return {
-      provider: process.env.SMS_PROVIDER || "fonoster",
-      fonosterUrl:
-        process.env.FONOSTER_API_URL || "https://api.fonoster.io/v1beta1",
+      provider: process.env.SMS_PROVIDER || 'fonoster',
+      fonosterUrl: process.env.FONOSTER_API_URL || 'https://api.fonoster.io/v1beta1',
       apiKey: process.env.FONOSTER_API_KEY,
       apiSecret: process.env.FONOSTER_API_SECRET,
       senderId: process.env.FONOSTER_SENDER_ID,
@@ -56,8 +55,8 @@ class Config extends BaseConfig {
       firebaseServerKey: process.env.FIREBASE_SERVER_KEY,
       projectId: process.env.FIREBASE_PROJECT_ID,
       clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-      useV1Api: process.env.FIREBASE_USE_V1 === "true",
+      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+      useV1Api: process.env.FIREBASE_USE_V1 === 'true',
     };
   }
 
@@ -74,10 +73,10 @@ class Config extends BaseConfig {
 
   get roles() {
     return {
-      ADMIN: "admin",
-      SUPER_ADMIN: "super_admin",
-      CUSTOMER: "customer",
-      VENDOR: "vendor",
+      ADMIN: 'admin',
+      SUPER_ADMIN: 'super_admin',
+      CUSTOMER: 'customer',
+      VENDOR: 'vendor',
     };
   }
 }

@@ -1,66 +1,81 @@
-import express from "express";
+import express from 'express';
+import { optionalAuthenticate, requireAdmin, requireAdminOrService } from '@ecommerce/common';
 import {
   validateInventory,
   validateReservation,
   validateAdjustment,
-} from "../middlewares/validate.js";
+} from '../middlewares/validate.js';
 
+/**
+ * Authorization model:
+ *  - POST /check            public availability (exact counts only for
+ *                           admin/service callers; see controller)
+ *  - reserve/release/commit internal order flow: service key or admin
+ *  - everything else        admin user only (create, settings, adjust,
+ *                           low-stock, movements, full inventory reads)
+ */
 const createInventoryRoutes = (inventoryController) => {
   const router = express.Router();
 
-  router.get(
-    "/low-stock",
-    inventoryController.getLowStock.bind(inventoryController),
-  );
+  router.get('/low-stock', requireAdmin, inventoryController.getLowStock.bind(inventoryController));
 
   router.post(
-    "/check",
+    '/check',
+    optionalAuthenticate,
     inventoryController.checkAvailability.bind(inventoryController),
   );
 
   router.post(
-    "/reserve",
+    '/reserve',
+    requireAdminOrService,
     validateReservation,
     inventoryController.reserveStock.bind(inventoryController),
   );
 
   router.post(
-    "/release",
+    '/release',
+    requireAdminOrService,
     validateReservation,
     inventoryController.releaseReservation.bind(inventoryController),
   );
 
   router.post(
-    "/commit",
+    '/commit',
+    requireAdminOrService,
     validateReservation,
     inventoryController.commitReservation.bind(inventoryController),
   );
 
   router.post(
-    "/adjust",
+    '/adjust',
+    requireAdmin,
     validateAdjustment,
     inventoryController.adjustStock.bind(inventoryController),
   );
 
   router.get(
-    "/product/:productId",
+    '/product/:productId',
+    requireAdmin,
     inventoryController.getByProduct.bind(inventoryController),
   );
 
   router.get(
-    "/:productId/movements",
+    '/:productId/movements',
+    requireAdmin,
     inventoryController.getMovements.bind(inventoryController),
   );
 
-  router.get("/:sku", inventoryController.getBySKU.bind(inventoryController));
+  router.get('/:sku', requireAdmin, inventoryController.getBySKU.bind(inventoryController));
 
   router.put(
-    "/:sku/settings",
+    '/:sku/settings',
+    requireAdmin,
     inventoryController.updateSettings.bind(inventoryController),
   );
 
   router.post(
-    "/",
+    '/',
+    requireAdmin,
     validateInventory,
     inventoryController.create.bind(inventoryController),
   );

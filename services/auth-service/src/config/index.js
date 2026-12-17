@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "MONGODB_URI", "JWT_SECRET", "JWT_REFRESH_SECRET"];
+    return ['PORT', 'MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET'];
   }
 
   get mongoUri() {
@@ -18,8 +18,8 @@ class Config extends BaseConfig {
     return {
       secret: process.env.JWT_SECRET,
       refreshSecret: process.env.JWT_REFRESH_SECRET,
-      accessExpiry: process.env.JWT_ACCESS_EXPIRY || "15m",
-      refreshExpiry: process.env.JWT_REFRESH_EXPIRY || "7d",
+      accessExpiry: process.env.JWT_ACCESS_EXPIRY || '15m',
+      refreshExpiry: process.env.JWT_REFRESH_EXPIRY || '7d',
     };
   }
 
@@ -34,35 +34,29 @@ class Config extends BaseConfig {
 
   get roles() {
     return {
-      SUPER_ADMIN: "super_admin",
-      ADMIN: "admin",
-      VENDOR: "vendor",
-      CUSTOMER: "customer",
-      GUEST: "guest",
+      SUPER_ADMIN: 'super_admin',
+      ADMIN: 'admin',
+      VENDOR: 'vendor',
+      CUSTOMER: 'customer',
+      GUEST: 'guest',
     };
   }
 
   get permissions() {
     return {
-      super_admin: ["*"],
+      super_admin: ['*'],
       admin: [
-        "users:read",
-        "users:write",
-        "users:delete",
-        "products:read",
-        "products:write",
-        "orders:read",
-        "orders:write",
+        'users:read',
+        'users:write',
+        'users:delete',
+        'products:read',
+        'products:write',
+        'orders:read',
+        'orders:write',
       ],
-      vendor: ["products:read", "products:write", "orders:read"],
-      customer: [
-        "products:read",
-        "orders:read",
-        "orders:write",
-        "cart:read",
-        "cart:write",
-      ],
-      guest: ["products:read"],
+      vendor: ['products:read', 'products:write', 'orders:read'],
+      customer: ['products:read', 'orders:read', 'orders:write', 'cart:read', 'cart:write'],
+      guest: ['products:read'],
     };
   }
 }

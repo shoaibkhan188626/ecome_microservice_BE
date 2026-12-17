@@ -14,7 +14,7 @@ export function createPaymentSucceededEvent(payment, metadata = {}) {
       gatewayPaymentId: payment.gatewayPaymentId,
       method: payment.method,
     },
-    { source: 'payment-service', ...metadata }
+    { source: 'payment-service', ...metadata },
   );
 }
 
@@ -30,7 +30,7 @@ export function createPaymentFailedEvent(payment, error, metadata = {}) {
       errorCode: error.code || 'UNKNOWN',
       errorMessage: error.message,
     },
-    { source: 'payment-service', ...metadata }
+    { source: 'payment-service', ...metadata },
   );
 }
 
@@ -45,6 +45,6 @@ export function createPaymentRefundedEvent(payment, refund, metadata = {}) {
       amount: refund.amount,
       reason: refund.reason,
     },
-    { source: 'payment-service', ...metadata }
+    { source: 'payment-service', ...metadata },
   );
 }

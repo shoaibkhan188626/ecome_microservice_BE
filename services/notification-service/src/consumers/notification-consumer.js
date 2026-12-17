@@ -1,12 +1,8 @@
-import { RabbitMQClient, createLogger } from "@ecommerce/common";
-import config from "../config/index.js";
-import notificationService from "../domain/services/notification-service.js";
+import { RabbitMQClient, createLogger } from '@ecommerce/common';
+import config from '../config/index.js';
+import notificationService from '../domain/services/notification-service.js';
 
-const logger = createLogger(
-  "notification-service",
-  config.logLevel,
-  config.isDevelopment,
-);
+const logger = createLogger('notification-service', config.logLevel, config.isDevelopment);
 
 /**
  * Notification consumer
@@ -24,30 +20,30 @@ class NotificationConsumer {
 
       // 1. Listen for user events (welcome, reset password)
       await this.rabbitmq.consumeMessages(
-        "notification.user.queue",
-        "user.events",
-        "user.#",
+        'notification.user.queue',
+        'user.events',
+        'user.#',
         this.handleUserEvents.bind(this),
       );
 
       // 2. Listen for order events (confirmed, shipped, cancelled)
       await this.rabbitmq.consumeMessages(
-        "notification.order.queue",
-        "order.events",
-        "order.#",
+        'notification.order.queue',
+        'order.events',
+        'order.#',
         this.handleOrderEvents.bind(this),
       );
 
       // 3. Listen for inventory events (Low Stock)
       await this.rabbitmq.consumeMessages(
-        "notification.inventory.queue",
-        "inventory.events",
-        "inventory.low_stock",
+        'notification.inventory.queue',
+        'inventory.events',
+        'inventory.low_stock',
         this.handleInventoryEvents.bind(this),
       );
 
       logger.info(`Notification Consumer started and listening...`);
-    } catch (error) {
+    } catch {
       setTimeout(() => this.start(), 5000);
     }
   }
@@ -61,27 +57,27 @@ class NotificationConsumer {
     logger.info(`Received user event: ${type} for ${user.email}`);
 
     switch (type) {
-      case "user.registered":
+      case 'user.registered':
         await notificationService.sendNotification({
           userId: user.id,
           recipient: { email: user.email, phone: user.phone },
-          type: "welcome",
-          channel: "email",
-          templateName: "welcome",
+          type: 'welcome',
+          channel: 'email',
+          templateName: 'welcome',
           metadata: {
             firstName: user.firstName,
-            dashboardUrl: "https://ecommerce.com/dashboard",
+            dashboardUrl: 'https://ecommerce.com/dashboard',
           },
         });
         break;
 
-      case "user.password_reset_requested":
+      case 'user.password_reset_requested':
         await notificationService.sendNotification({
           userId: user.id,
           recipient: { email: user.email },
-          type: "password_reset",
-          channel: "email",
-          templateName: "passwordReset",
+          type: 'password_reset',
+          channel: 'email',
+          templateName: 'passwordReset',
           metadata: { firstName: user.firstName, resetUrl: data.resetUrl },
         });
         break;
@@ -94,9 +90,7 @@ class NotificationConsumer {
 
   async handleOrderEvents(data) {
     const { type, order } = data;
-    logger.info(
-      `Received order event: ${type} for Order #${order.orderNumber}`,
-    );
+    logger.info(`Received order event: ${type} for Order #${order.orderNumber}`);
 
     const recipient = {
       email: order.shippingAddress.email || data.userEmail,
@@ -104,14 +98,14 @@ class NotificationConsumer {
     };
 
     switch (type) {
-      case "order.created":
+      case 'order.created':
         //Send Email Confirmation
         await notificationService.sendNotification({
           userId: order.userId,
           recipient,
-          type: "order_confirmation",
-          channel: "email",
-          templateName: "orderConfirmation",
+          type: 'order_confirmation',
+          channel: 'email',
+          templateName: 'orderConfirmation',
           metadata: {
             customerName: order.shippingAddress.fullName,
             orderNumber: order.orderNumber,
@@ -122,15 +116,15 @@ class NotificationConsumer {
         });
         break;
 
-      case "order.shipped":
+      case 'order.shipped': {
         // Send SMS + Email for shipping notification
         const trackingUrl = `https://ecommerce.com/orders/${order.orderNumber}/track`;
         if (recipient.phone) {
           await notificationService.sendNotification({
             userId: order.userId,
             recipient,
-            type: "order_shipped",
-            channel: "sms",
+            type: 'order_shipped',
+            channel: 'sms',
             message: `Order ${order.orderNumber} has shipped! Track: ${trackingUrl}`,
             metadata: {
               orderNumber: order.orderNumber,
@@ -143,11 +137,11 @@ class NotificationConsumer {
           await notificationService.sendNotification({
             userId: order.userId,
             recipient,
-            type: "order_shipped",
-            channel: "email",
-            templateName: "orderShipped",
+            type: 'order_shipped',
+            channel: 'email',
+            templateName: 'orderShipped',
             metadata: {
-              customerName: order.shippingAddress?.fullName || "Customer",
+              customerName: order.shippingAddress?.fullName || 'Customer',
               orderNumber: order.orderNumber,
               trackingNumber: order.trackingNumber,
               trackingUrl,
@@ -157,6 +151,7 @@ class NotificationConsumer {
           });
         }
         break;
+      }
     }
   }
 
@@ -167,11 +162,11 @@ class NotificationConsumer {
     const { sku, currentQuantity, threshold } = data;
     logger.warn(`LOW STOCK ALERT: ${sku} is at ${currentQuantity}`);
 
-    const adminEmail = process.env.ADMIN_EMAIL || "admin@ecommerce.com";
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@ecommerce.com';
 
     await notificationService.sendNotification({
-      type: "low_stock_alert",
-      channel: "email",
+      type: 'low_stock_alert',
+      channel: 'email',
       recipient: { email: adminEmail },
       subject: `Low Stock Alert: ${sku}`,
       message: `Product ${sku} is running low. Current stock: ${currentQuantity}. Threshold: ${threshold}`,

@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * Inventory Model with Atomic Operations
@@ -32,7 +32,7 @@ const inventorySchema = new mongoose.Schema(
 
     sku: {
       type: String,
-      required: [true, "SKU is required"],
+      required: [true, 'SKU is required'],
       unique: true,
       uppercase: true,
       index: true,
@@ -75,7 +75,7 @@ const inventorySchema = new mongoose.Schema(
     //warehouse/location
     warehouse: {
       type: String,
-      default: "main",
+      default: 'main',
       index: true,
     },
 
@@ -129,17 +129,14 @@ const inventorySchema = new mongoose.Schema(
  * Compound indexes for performance
  */
 inventorySchema.index({ productId: 1, warehouse: 1 });
-inventorySchema.index(
-  { productId: 1, variantId: 1, warehouse: 1 },
-  { unique: true },
-);
+inventorySchema.index({ productId: 1, variantId: 1, warehouse: 1 }, { unique: true });
 inventorySchema.index({ sku: 1, warehouse: 1 });
 
 /**
  * virtual available quantity (quantity - reserved)
  */
 
-inventorySchema.virtual("available").get(function () {
+inventorySchema.virtual('available').get(function () {
   return Math.mex(0, this.quantity - this.reserved);
 });
 
@@ -147,17 +144,17 @@ inventorySchema.virtual("available").get(function () {
  * virtual : stock status
  */
 
-inventorySchema.virtual("stockStatus").get(function () {
+inventorySchema.virtual('stockStatus').get(function () {
   const available = this.available;
 
   if (available === 0) {
-    return this.allowBackorder ? "backorder" : "out_of_stock";
+    return this.allowBackorder ? 'backorder' : 'out_of_stock';
   }
 
   if (available <= this.lowStockThreshold) {
-    return "low_stock";
+    return 'low_stock';
   }
-  return "in_stock";
+  return 'in_stock';
 });
 
 /**
@@ -175,7 +172,7 @@ inventorySchema.statics.findByProduct = function (productId, warehouse = null) {
 /**
  * static : Find by SKU
  */
-inventorySchema.statics.findBySKU = function (sku, warehouse = "main") {
+inventorySchema.statics.findBySKU = function (sku, warehouse = 'main') {
   return this.findOne({ sku, warehouse, isActive: true });
 };
 
@@ -184,7 +181,7 @@ inventorySchema.statics.findBySKU = function (sku, warehouse = "main") {
  */
 inventorySchema.statics.findLowStock = function (warehouse = null) {
   const query = {
-    $expr: { $lte: ["$quantity", "$lowStockThreshold"] },
+    $expr: { $lte: ['$quantity', '$lowStockThreshold'] },
     isActive: true,
   };
   if (warehouse) query.warehouse = warehouse;
@@ -223,16 +220,12 @@ inventorySchema.methods.canFulFill = function (requestedQty) {
  * @param {String} reservationId - Unique reservation identifier
  * @returns {Promise<Object>} Updated inventory or null if failed
  */
-inventorySchema.statics.reserveStock = async function (
-  sku,
-  quantity,
-  reservationId,
-) {
+inventorySchema.statics.reserveStock = async function (sku, quantity, _reservationId) {
   const result = await this.findOneAndUpdate(
     {
       sku,
       isActive: true,
-      $expr: { $gte: [{ $subtract: ["$quantity", "$reserved"] }, quantity] },
+      $expr: { $gte: [{ $subtract: ['$quantity', '$reserved'] }, quantity] },
     },
     {
       $inc: { reserved: quantity },
@@ -297,11 +290,7 @@ inventorySchema.statics.commitReservation = async function (sku, quantity) {
  * @returns {Promise<Object>} Updated inventory
  */
 
-inventorySchema.statics.adjustStock = async function (
-  sku,
-  quantity,
-  reason = "manual",
-) {
+inventorySchema.statics.adjustStock = async function (sku, quantity, _reason = 'manual') {
   const update = {
     $inc: { quantity },
   };
@@ -314,6 +303,6 @@ inventorySchema.statics.adjustStock = async function (
   });
 };
 
-const Inventory = mongoose.model("Inventory", inventorySchema);
+const Inventory = mongoose.model('Inventory', inventorySchema);
 
-export default Inventory
+export default Inventory;

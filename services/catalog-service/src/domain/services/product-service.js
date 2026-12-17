@@ -1,14 +1,10 @@
-import Product from "../entities/product.js";
+import Product from '../entities/product.js';
 // import ProductVariant from "../entities/product-variants.js";
-import Category from "../entities/category.js";
-import { createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import Category from '../entities/category.js';
+import { createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "catalog-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('catalog-service', config.logLevel, config.isProduction);
 
 class ProductService {
   async create(data) {
@@ -37,12 +33,12 @@ class ProductService {
 
       const categoryDoc = await Category.findById(category);
       if (!categoryDoc || !categoryDoc.isActive) {
-        throw new Error("Invalid or inactive category");
+        throw new Error('Invalid or inactive category');
       }
 
       const existingProduct = await Product.findOne({ sku });
       if (existingProduct) {
-        throw new Error("SKU already exists");
+        throw new Error('SKU already exists');
       }
 
       const product = new Product({
@@ -56,7 +52,7 @@ class ProductService {
         sku,
         attributes: attributes || [],
         images: images || [],
-        productType: productType || "simple",
+        productType: productType || 'simple',
         stockQuantity: stockQuantity || 0,
         brand,
         tags: tags || [],
@@ -65,7 +61,7 @@ class ProductService {
         metaTitle,
         metaDescription,
         metaKeywords: metaKeywords || [],
-        status: "draft",
+        status: 'draft',
       });
 
       await product.save();
@@ -76,7 +72,7 @@ class ProductService {
 
       return product;
     } catch (error) {
-      logger.error("Create product error:", error);
+      logger.error('Create product error:', error);
       throw error;
     }
   }
@@ -86,24 +82,22 @@ class ProductService {
       const query = { _id: productId };
       if (!includeInactive) {
         query.isActive = true;
-        query.status = "active";
+        query.status = 'active';
       }
 
       const product = await Product.findOne(query)
-        .populate("category", "name slug path")
-        .populate("relatedProducts", "name slug basePrice salePrice images");
+        .populate('category', 'name slug path')
+        .populate('relatedProducts', 'name slug basePrice salePrice images');
 
       if (!product) {
-        throw new Error("Product not found");
+        throw new Error('Product not found');
       }
 
-      product
-        .incrementViewCount()
-        .catch((err) => logger.error("View count error:", err));
+      product.incrementViewCount().catch((err) => logger.error('View count error:', err));
 
       return product;
     } catch (error) {
-      logger.error("Get product error:", error);
+      logger.error('Get product error:', error);
       throw error;
     }
   }
@@ -113,22 +107,20 @@ class ProductService {
       const product = await Product.findOne({
         slug,
         isActive: true,
-        status: "active",
+        status: 'active',
       })
-        .populate("category", "name slug path")
-        .populate("relatedProducts", "name slug basePrice salePrice images");
+        .populate('category', 'name slug path')
+        .populate('relatedProducts', 'name slug basePrice salePrice images');
 
       if (!product) {
-        throw new Error("Product not found");
+        throw new Error('Product not found');
       }
 
-      product
-        .incrementViewCount()
-        .catch((err) => logger.error("View count error:", err));
+      product.incrementViewCount().catch((err) => logger.error('View count error:', err));
 
       return product;
     } catch (error) {
-      logger.error("Get product by slug error:", error);
+      logger.error('Get product by slug error:', error);
       throw error;
     }
   }
@@ -138,8 +130,8 @@ class ProductService {
       const {
         page = 1,
         limit = 20,
-        sort = "createdAt",
-        order = "desc",
+        sort = 'createdAt',
+        order = 'desc',
         minPrice,
         maxPrice,
         brand,
@@ -149,7 +141,7 @@ class ProductService {
       const query = {
         category: categoryId,
         isActive: true,
-        status: "active",
+        status: 'active',
       };
 
       if (minPrice || maxPrice) {
@@ -168,14 +160,10 @@ class ProductService {
       });
 
       const skip = (page - 1) * limit;
-      const sortObj = { [sort]: order === "asc" ? 1 : -1 };
+      const sortObj = { [sort]: order === 'asc' ? 1 : -1 };
 
       const [products, total] = await Promise.all([
-        Product.find(query)
-          .sort(sortObj)
-          .skip(skip)
-          .limit(limit)
-          .populate("category", "name slug"),
+        Product.find(query).sort(sortObj).skip(skip).limit(limit).populate('category', 'name slug'),
         Product.countDocuments(query),
       ]);
 
@@ -189,7 +177,7 @@ class ProductService {
         },
       };
     } catch (error) {
-      logger.error("Get products by category error:", error);
+      logger.error('Get products by category error:', error);
       throw error;
     }
   }
@@ -198,7 +186,7 @@ class ProductService {
     try {
       return await Product.findFeatured(limit);
     } catch (error) {
-      logger.error("Get featured products error:", error);
+      logger.error('Get featured products error:', error);
       throw error;
     }
   }
@@ -210,7 +198,7 @@ class ProductService {
       const searchQuery = {
         $text: { $search: query },
         isActive: true,
-        status: "active",
+        status: 'active',
       };
 
       if (category) {
@@ -226,11 +214,11 @@ class ProductService {
       const skip = (page - 1) * limit;
 
       const [products, total] = await Promise.all([
-        Product.find(searchQuery, { score: { $meta: "textScore" } })
-          .sort({ score: { $meta: "textScore" } })
+        Product.find(searchQuery, { score: { $meta: 'textScore' } })
+          .sort({ score: { $meta: 'textScore' } })
           .skip(skip)
           .limit(limit)
-          .populate("category", "name slug"),
+          .populate('category', 'name slug'),
         Product.countDocuments(searchQuery),
       ]);
 
@@ -244,7 +232,7 @@ class ProductService {
         },
       };
     } catch (error) {
-      logger.error("Search products error:", error);
+      logger.error('Search products error:', error);
       throw error;
     }
   }
@@ -254,13 +242,13 @@ class ProductService {
       const product = await Product.findById(productId);
 
       if (!product) {
-        throw new Error("Product not found");
+        throw new Error('Product not found');
       }
 
       if (data.category && data.category !== product.category.toString()) {
         const newCategory = await Category.findById(data.category);
         if (!newCategory || !newCategory.isActive) {
-          throw new Error("Invalid or inactive category");
+          throw new Error('Invalid or inactive category');
         }
 
         await Category.findByIdAndUpdate(product.category, {
@@ -272,7 +260,7 @@ class ProductService {
       }
 
       Object.keys(data).forEach((key) => {
-        if (data[key] !== undefined && key !== "_id") {
+        if (data[key] !== undefined && key !== '_id') {
           product[key] = data[key];
         }
       });
@@ -283,7 +271,7 @@ class ProductService {
 
       return product;
     } catch (error) {
-      logger.error("Update product error:", error);
+      logger.error('Update product error:', error);
       throw error;
     }
   }
@@ -293,11 +281,11 @@ class ProductService {
       const product = await Product.findById(productId);
 
       if (!product) {
-        throw new Error("Product not found");
+        throw new Error('Product not found');
       }
 
       product.isActive = false;
-      product.status = "archived";
+      product.status = 'archived';
       await product.save();
 
       await Category.findByIdAndUpdate(product.category, {
@@ -306,19 +294,19 @@ class ProductService {
 
       logger.info(`Product deleted (soft): ${product.name} (${product._id})`);
 
-      return { message: "Product deleted successfully" };
+      return { message: 'Product deleted successfully' };
     } catch (error) {
-      logger.error("Delete product error:", error);
+      logger.error('Delete product error:', error);
       throw error;
     }
   }
 
-  async addAttribute(productId, name, value, type = "string", unit = null) {
+  async addAttribute(productId, name, value, type = 'string', unit = null) {
     try {
       const product = await Product.findById(productId);
 
       if (!product) {
-        throw new Error("Product not found");
+        throw new Error('Product not found');
       }
 
       product.setAttribute(name, value, type, unit);
@@ -326,7 +314,7 @@ class ProductService {
 
       return product;
     } catch (error) {
-      logger.error("Add attribute error:", error);
+      logger.error('Add attribute error:', error);
       throw error;
     }
   }
@@ -336,8 +324,8 @@ class ProductService {
       const {
         page = 1,
         limit = 20,
-        sort = "createdAt",
-        order = "desc",
+        sort = 'createdAt',
+        order = 'desc',
         status,
         category,
         search,
@@ -347,17 +335,13 @@ class ProductService {
 
       if (status) query.status = status;
       if (category) query.category = category;
-      if (search) query.name = { $regex: search, $options: "i" };
+      if (search) query.name = { $regex: search, $options: 'i' };
 
       const skip = (page - 1) * limit;
-      const sortObj = { [sort]: order === "asc" ? 1 : -1 };
+      const sortObj = { [sort]: order === 'asc' ? 1 : -1 };
 
       const [products, total] = await Promise.all([
-        Product.find(query)
-          .sort(sortObj)
-          .skip(skip)
-          .limit(limit)
-          .populate("category", "name slug"),
+        Product.find(query).sort(sortObj).skip(skip).limit(limit).populate('category', 'name slug'),
         Product.countDocuments(query),
       ]);
 
@@ -371,7 +355,7 @@ class ProductService {
         },
       };
     } catch (error) {
-      logger.error("Get all products error:", error);
+      logger.error('Get all products error:', error);
       throw error;
     }
   }

@@ -1,6 +1,6 @@
-import { JWTHelper } from "@ecommerce/common";
-import config from "../../config/index.js";
-import { randomUUID } from "crypto";
+import { JWTHelper } from '@ecommerce/common';
+import config from '../../config/index.js';
+import { randomUUID } from 'crypto';
 
 const jwtHelper = new JWTHelper(
   config.jwt.secret,
@@ -32,7 +32,7 @@ class TokenService {
     const token = jwtHelper.generateRefreshToken(payload);
 
     const expiresAt = new Date();
-    const days = parseInt(config.jwt.refreshExpiry.replace("d", ""));
+    const days = parseInt(config.jwt.refreshExpiry.replace('d', ''));
     expiresAt.setDate(expiresAt.getDate() + days);
 
     return {

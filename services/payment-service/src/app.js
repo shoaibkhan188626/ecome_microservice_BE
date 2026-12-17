@@ -5,7 +5,8 @@ import {
   requestIdMiddleware,
   createErrorHandler,
   ErrorCodes,
-  ResponseHandler
+  ResponseHandler,
+  resolveCorsOptions,
 } from '@ecommerce/common';
 import paymentRoutes from './api/routes/payment-routes.js';
 import { errorHandler } from './api/middlewares/error-handler.js';
@@ -25,36 +26,44 @@ export class PaymentServiceApp {
 
   setupMiddlewares() {
     // Security
-    this.app.use(helmet({
-      contentSecurityPolicy: this.config.isProduction ? undefined : false,
-    }));
+    this.app.use(
+      helmet({
+        contentSecurityPolicy: this.config.isProduction ? undefined : false,
+      }),
+    );
 
-    this.app.use(cors({
-      origin: this.config.isDevelopment ? '*' : this.config.allowedOrigins,
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
-      exposedHeaders: ['X-Request-ID'],
-    }));
+    this.app.use(
+      cors(
+        resolveCorsOptions(process.env, {
+          methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+          allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+          exposedHeaders: ['X-Request-ID'],
+        }),
+      ),
+    );
 
     // Request Parsing
-    this.app.use(express.json({
-      limit: '10mb',
-      verify: (req, res, buf) => {
-        // Store raw body for webhook signature verification
-        if (req.originalUrl.startsWith('/api/payments/webhooks')) {
-          req.rawBody = buf;
-        }
-      }
-    }));
+    this.app.use(
+      express.json({
+        limit: '10mb',
+        verify: (req, res, buf) => {
+          // Store raw body for webhook signature verification
+          if (req.originalUrl.startsWith('/api/payments/webhooks')) {
+            req.rawBody = buf;
+          }
+        },
+      }),
+    );
 
-    this.app.use(express.urlencoded({
-      extended: true,
-      limit: '10mb'
-    }));
+    this.app.use(
+      express.urlencoded({
+        extended: true,
+        limit: '10mb',
+      }),
+    );
 
     // Observability
-    this.app.use(requestIdMiddleware());
+    this.app.use(requestIdMiddleware);
 
     // Request Logging
     this.app.use((req, res, next) => {
@@ -63,15 +72,18 @@ export class PaymentServiceApp {
       // Log on response finish
       res.on('finish', () => {
         const duration = Date.now() - startTime;
-        this.logger.info({
-          method: req.method,
-          url: req.originalUrl,
-          status: res.statusCode,
-          duration,
-          requestId: res.locals.requestId,
-          ip: req.ip,
-          userAgent: req.get('user-agent'),
-        }, `${req.method} ${req.originalUrl}`);
+        this.logger.info(
+          {
+            method: req.method,
+            url: req.originalUrl,
+            status: res.statusCode,
+            duration,
+            requestId: res.locals.requestId,
+            ip: req.ip,
+            userAgent: req.get('user-agent'),
+          },
+          `${req.method} ${req.originalUrl}`,
+        );
       });
 
       next();
@@ -133,7 +145,7 @@ export class PaymentServiceApp {
           webhooks: {
             razorpay: 'POST /api/payments/webhooks/razorpay',
             ...(this.config.isStripeEnabled && {
-              stripe: 'POST /api/payments/webhooks/stripe'
+              stripe: 'POST /api/payments/webhooks/stripe',
             }),
           },
           health: '/health',

@@ -1,17 +1,13 @@
-import axios from "axios";
-import { createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import axios from 'axios';
+import { createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "notification-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('notification-service', config.logLevel, config.isProduction);
 
 class PushService {
   constructor() {
     this.serverKey = config.push.firebaseServerKey;
-    this.fcmLegacyUrl = "https://fcm.googleapis.com/fcm/send";
+    this.fcmLegacyUrl = 'https://fcm.googleapis.com/fcm/send';
     this.adminApp = null;
     this.initialized = false;
     this.initialize();
@@ -20,7 +16,7 @@ class PushService {
   async initialize() {
     if (config.push.useV1Api && config.push.projectId && config.push.privateKey) {
       try {
-        const { default: admin } = await import("firebase-admin");
+        const { default: admin } = await import('firebase-admin');
 
         if (!admin.apps.length) {
           this.adminApp = admin.initializeApp({
@@ -34,9 +30,9 @@ class PushService {
           this.adminApp = admin.app();
         }
         this.initialized = true;
-        logger.info("Firebase Admin SDK initialized (FCM v1 API)");
+        logger.info('Firebase Admin SDK initialized (FCM v1 API)');
       } catch (error) {
-        logger.warn("Firebase Admin init failed, falling back to legacy:", error.message);
+        logger.warn('Firebase Admin init failed, falling back to legacy:', error.message);
       }
     }
   }
@@ -53,35 +49,35 @@ class PushService {
       if (this.serverKey) {
         return await this.sendViaLegacy(deviceToken, notification);
       }
-      logger.warn("Push service not configured - no FCM key or Admin SDK");
-      return { success: false, message: "FCM not configured" };
+      logger.warn('Push service not configured - no FCM key or Admin SDK');
+      return { success: false, message: 'FCM not configured' };
     } catch (error) {
-      logger.error("FCM Push error:", error.message);
+      logger.error('FCM Push error:', error.message);
       throw error;
     }
   }
 
   async sendViaV1(deviceToken, notification) {
-    const { getMessaging } = await import("firebase-admin/messaging");
+    const { getMessaging } = await import('firebase-admin/messaging');
     const messaging = getMessaging(this.adminApp);
 
     const message = {
       token: deviceToken,
       notification: {
-        title: notification.title || "Notification",
-        body: notification.body || "",
+        title: notification.title || 'Notification',
+        body: notification.body || '',
       },
       data: notification.data || {},
       android: {
-        priority: "high",
+        priority: 'high',
         notification: {
-          sound: "default",
+          sound: 'default',
         },
       },
       apns: {
         payload: {
           aps: {
-            sound: "default",
+            sound: 'default',
           },
         },
         fcmOptions: {},
@@ -92,7 +88,7 @@ class PushService {
     return {
       success: true,
       messageId,
-      provider: "firebase-v1",
+      provider: 'firebase-v1',
     };
   }
 
@@ -100,18 +96,18 @@ class PushService {
     const payload = {
       to: deviceToken,
       notification: {
-        title: notification.title || "Notification",
-        body: notification.body || "",
-        sound: "default",
+        title: notification.title || 'Notification',
+        body: notification.body || '',
+        sound: 'default',
       },
       data: notification.data || {},
-      priority: "high",
+      priority: 'high',
     };
 
     const response = await axios.post(this.fcmLegacyUrl, payload, {
       headers: {
         Authorization: `key=${this.serverKey}`,
-        "Content-Type": "application/json",
+        'Content-Type': 'application/json',
       },
     });
 
@@ -119,10 +115,10 @@ class PushService {
       return {
         success: true,
         messageId: response.data.results[0].message_id,
-        provider: "firebase-legacy",
+        provider: 'firebase-legacy',
       };
     }
-    const error = response.data.results?.[0]?.error || "Unknown FCM error";
+    const error = response.data.results?.[0]?.error || 'Unknown FCM error';
     throw new Error(error);
   }
 }

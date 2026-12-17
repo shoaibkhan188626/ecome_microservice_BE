@@ -1,27 +1,22 @@
-import express from "express";
-import helmet from "helmet";
-import cors from "cors";
-import config from "./src/config/index.js";
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import config from './src/config/index.js';
 import {
   createLogger,
   requestIdMiddleware,
   createErrorHandler,
-} from "@ecommerce/common";
+  resolveCorsOptions,
+} from '@ecommerce/common';
 
-import rateLimiter, {
-  strictRateLimiter,
-} from "./src/api/middlewares/rate-limiter.js";
+import rateLimiter, { strictRateLimiter } from './src/api/middlewares/rate-limiter.js';
 
-import proxyHandler from "./src/api/middlewares/proxy-handler.js";
-import healthRouter from "./src/api/routes/health.js";
-import cluster from "cluster";
-import os from "os";
+import proxyHandler from './src/api/middlewares/proxy-handler.js';
+import healthRouter from './src/api/routes/health.js';
+import cluster from 'cluster';
+import os from 'os';
 
-const logger = createLogger(
-  "api-gateway",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('api-gateway', config.logLevel, config.isProduction);
 
 class ApiGateway {
   constructor() {
@@ -33,30 +28,23 @@ class ApiGateway {
   }
 
   setupMiddlewares() {
-    this.app.set("trust proxy", 1);
+    this.app.set('trust proxy', 1);
     this.app.use(helmet());
-    this.app.use(
-      cors({
-        origin: config.isDevelopment
-          ? "*"
-          : process.env.ALLOWED_ORIGINS?.split(","),
-        credentials: true,
-      }),
-    );
+    this.app.use(cors(resolveCorsOptions()));
 
     // DON'T parse body for API routes - they get proxied
     this.app.use((req, res, next) => {
-      if (req.path.startsWith("/api/")) {
+      if (req.path.startsWith('/api/')) {
         return next();
       }
-      express.json({ limit: "10mb" })(req, res, next);
+      express.json({ limit: '10mb' })(req, res, next);
     });
 
     this.app.use((req, res, next) => {
-      if (req.path.startsWith("/api/")) {
+      if (req.path.startsWith('/api/')) {
         return next();
       }
-      express.urlencoded({ extended: true, limit: "10mb" })(req, res, next);
+      express.urlencoded({ extended: true, limit: '10mb' })(req, res, next);
     });
 
     this.app.use(requestIdMiddleware);
@@ -66,24 +54,24 @@ class ApiGateway {
       logger.info(`${req.method} ${req.path}`, {
         requestId: res.locals.requestId,
         ip: req.ip,
-        userAgent: req.get("user-agent"),
+        userAgent: req.get('user-agent'),
       });
       next();
     });
   }
 
   setupRoutes() {
-    this.app.use("/", healthRouter);
+    this.app.use('/', healthRouter);
 
-    this.app.get("/", (req, res) => {
+    this.app.get('/', (req, res) => {
       res.json({
-        message: "E-commerce API Gateway",
-        version: "1.0.0",
-        status: "operational",
+        message: 'E-commerce API Gateway',
+        version: '1.0.0',
+        status: 'operational',
         endpoints: {
-          health: "/health",
-          ready: "/ready",
-          live: "/live",
+          health: '/health',
+          ready: '/ready',
+          live: '/live',
         },
       });
     });
@@ -93,12 +81,8 @@ class ApiGateway {
       logger.info(`Registering proxy route: ${path} -> ${service}`);
 
       // ONLY THIS CODE - NO LINE BEFORE THE IF/ELSE!
-      if (path === "/api/auth") {
-        this.app.use(
-          path,
-          strictRateLimiter,
-          proxyHandler.createProxy(service, path),
-        );
+      if (path === '/api/auth') {
+        this.app.use(path, strictRateLimiter, proxyHandler.createProxy(service, path));
       } else {
         this.app.use(path, proxyHandler.createProxy(service, path));
       }
@@ -108,8 +92,8 @@ class ApiGateway {
       res.status(404).json({
         success: false,
         error: {
-          code: "NOT_FOUND",
-          message: "Endpoint not found",
+          code: 'NOT_FOUND',
+          message: 'Endpoint not found',
         },
         metadata: {
           timestamp: new Date().toISOString(),
@@ -140,7 +124,7 @@ if (config.isProduction && cluster.isPrimary) {
     cluster.fork();
   }
 
-  cluster.on("exit", (worker, code, signal) => {
+  cluster.on('exit', (worker, _code, _signal) => {
     logger.error(`Worker ${worker.process.pid} died. Spawning replacement...`);
     cluster.fork();
   });
@@ -149,17 +133,17 @@ if (config.isProduction && cluster.isPrimary) {
   gateway.start();
 }
 
-process.on("SIGTERM", () => {
-  logger.info("SIGTERM received. Shutting down gracefully...");
+process.on('SIGTERM', () => {
+  logger.info('SIGTERM received. Shutting down gracefully...');
   process.exit(0);
 });
 
-process.on("uncaughtException", (err) => {
-  logger.error("Uncaught Exception:", err);
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught Exception:', err);
   process.exit(1);
 });
 
-process.on("unhandledRejection", (reason, promise) => {
-  logger.error("Unhandled Rejection at:", promise, "reason:", reason);
+process.on('unhandledRejection', (reason, promise) => {
+  logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
   process.exit(1);
 });

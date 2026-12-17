@@ -1,15 +1,10 @@
-import jwt from "jsonwebtoken";
+import jwt from 'jsonwebtoken';
 
 /**
  * JWT Helper - Shared token operations
  */
 export class JWTHelper {
-  constructor(
-    accessSecret,
-    refreshSecret,
-    accessExpiry = "15m",
-    refreshExpiry = "7d",
-  ) {
+  constructor(accessSecret, refreshSecret, accessExpiry = '15m', refreshExpiry = '7d') {
     this.accessSecret = accessSecret;
     this.refreshSecret = refreshSecret;
     this.accessExpiry = accessExpiry;
@@ -17,26 +12,31 @@ export class JWTHelper {
   }
 
   generateAccessToken(payload) {
-    return jwt.sign({ ...payload, type: "access" }, this.accessSecret, {
+    return jwt.sign({ ...payload, type: 'access' }, this.accessSecret, {
       expiresIn: this.accessExpiry,
-      issuer: "ecommerce-platform",
-      audience: "api-gateway",
+      issuer: 'ecommerce-platform',
+      audience: 'api-gateway',
     });
   }
 
   generateRefreshToken(payload) {
-    return jwt.sign({ ...payload, type: "refresh" }, this.refreshSecret, {
+    return jwt.sign({ ...payload, type: 'refresh' }, this.refreshSecret, {
       expiresIn: this.refreshExpiry,
-      issuer: "ecommerce-platform",
+      issuer: 'ecommerce-platform',
     });
   }
 
   verifyAccessToken(token) {
     try {
-      return jwt.verify(token, this.accessSecret, {
-        issuer: "ecommerce-platform",
-        audience: "api-gateway",
+      const decoded = jwt.verify(token, this.accessSecret, {
+        algorithms: ['HS256'],
+        issuer: 'ecommerce-platform',
+        audience: 'api-gateway',
       });
+      if (decoded.type && decoded.type !== 'access') {
+        throw new Error('Token is not an access token');
+      }
+      return decoded;
     } catch (error) {
       throw new Error(`Invalid access token: ${error.message}`);
     }
@@ -44,9 +44,14 @@ export class JWTHelper {
 
   verifyRefreshToken(token) {
     try {
-      return jwt.verify(token, this.refreshSecret, {
-        issuer: "ecommerce-platform",
+      const decoded = jwt.verify(token, this.refreshSecret, {
+        algorithms: ['HS256'],
+        issuer: 'ecommerce-platform',
       });
+      if (decoded.type && decoded.type !== 'refresh') {
+        throw new Error('Token is not a refresh token');
+      }
+      return decoded;
     } catch (error) {
       throw new Error(`Invalid refresh token: ${error.message}`);
     }

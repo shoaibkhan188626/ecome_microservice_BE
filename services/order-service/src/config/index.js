@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "MONGODB_URI", "REDIS_URL"];
+    return ['PORT', 'MONGODB_URI', 'REDIS_URL'];
   }
 
   get mongoUri() {
@@ -13,8 +13,14 @@ class Config extends BaseConfig {
     return process.env.REDIS_URL;
   }
 
+  // Must match payment-service DEFAULT_CURRENCY so order totals and
+  // payment verification agree on currency.
+  get defaultCurrency() {
+    return (process.env.DEFAULT_CURRENCY || 'INR').toUpperCase();
+  }
+
   get rabbitmqUrl() {
-    return process.env.RABBITMQ_URL || "amqp://localhost:5672";
+    return process.env.RABBITMQ_URL || 'amqp://localhost:5672';
   }
 
   // Order Configuration
@@ -29,9 +35,10 @@ class Config extends BaseConfig {
   // Service URLs
   get services() {
     return {
-      cart: process.env.CART_SERVICE_URL || "http://localhost:3004",
-      inventory: process.env.INVENTORY_SERVICE_URL || "http://localhost:3003",
-      catalog: process.env.CATALOG_SERVICE_URL || "http://localhost:3002",
+      cart: process.env.CART_SERVICE_URL || 'http://localhost:3004',
+      inventory: process.env.INVENTORY_SERVICE_URL || 'http://localhost:3003',
+      catalog: process.env.CATALOG_SERVICE_URL || 'http://localhost:3002',
+      payment: process.env.PAYMENT_SERVICE_URL || 'http://localhost:3006',
     };
   }
 }

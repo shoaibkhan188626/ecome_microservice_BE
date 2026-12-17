@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 const webhookEventSchema = new mongoose.Schema(
   {
@@ -32,15 +32,15 @@ const webhookEventSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["received", "processing", "completed", "failed"],
-      default: "received",
+      enum: ['received', 'processing', 'completed', 'failed'],
+      default: 'received',
       index: true,
     },
 
     //which order/payment this webhook relates to
     orderId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "order",
+      ref: 'order',
       index: true,
     },
     paymentId: String,
@@ -52,7 +52,7 @@ const webhookEventSchema = new mongoose.Schema(
     //timestamps
     processedAt: Date,
   },
-  { timestamps: true, collection: "webhook-events" },
+  { timestamps: true, collection: 'webhook-events' },
 );
 
 //compunding for index querying
@@ -62,9 +62,9 @@ webhookEventSchema.index({ status: 1, createdAt: 1 });
 //static method to check if event was already
 webhookEventSchema.statics.isProcessed = async function (providerEventId) {
   const event = await this.findOne({ providerEventId });
-  return event?.status === "completed";
+  return event?.status === 'completed';
 };
 
-const WebhookEvent = mongoose.model("WebhookEvent", webhookEventSchema);
+const WebhookEvent = mongoose.model('WebhookEvent', webhookEventSchema);
 
 export default WebhookEvent;

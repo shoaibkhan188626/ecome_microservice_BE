@@ -1,6 +1,6 @@
-import mongoose from "mongoose";
-import bcrypt from "bcryptjs";
-import config from "../../config/index.js";
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import config from '../../config/index.js';
 
 /**
  * User Entity with advanced security features
@@ -17,35 +17,35 @@ const userSchema = new mongoose.Schema(
   {
     email: {
       type: String,
-      required: [true, "Email is required"],
+      required: [true, 'Email is required'],
       unique: true,
       lowercase: true,
       trim: true,
       index: true, // O(log n) lookup
-      match: [/^\S+@\S+\.\S+$/, "Invalid email format"],
+      match: [/^\S+@\S+\.\S+$/, 'Invalid email format'],
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
-      minlength: [8, "Password must be at least 8 characters"],
+      required: [true, 'Password is required'],
+      minlength: [8, 'Password must be at least 8 characters'],
       select: false, // Don't return password by default
     },
     firstName: {
       type: String,
-      required: [true, "First name is required"],
+      required: [true, 'First name is required'],
       trim: true,
-      maxlength: [50, "First name too long"],
+      maxlength: [50, 'First name too long'],
     },
     lastName: {
       type: String,
-      required: [true, "Last name is required"],
+      required: [true, 'Last name is required'],
       trim: true,
-      maxlength: [50, "Last name too long"],
+      maxlength: [50, 'Last name too long'],
     },
     phone: {
       type: String,
       trim: true,
-      match: [/^\+?[\d\s-()]+$/, "Invalid phone format"],
+      match: [/^\+?[\d\s-()]+$/, 'Invalid phone format'],
     },
     role: {
       type: String,
@@ -83,8 +83,8 @@ const userSchema = new mongoose.Schema(
     // OAuth fields
     oauthProvider: {
       type: String,
-      enum: ["local", "google", "facebook", "github"],
-      default: "local",
+      enum: ['local', 'google', 'facebook', 'github'],
+      default: 'local',
     },
     oauthId: {
       type: String,
@@ -125,7 +125,7 @@ userSchema.index({ createdAt: -1 }); // Recent users
  * Virtual for full name
  * Time Complexity: O(1)
  */
-userSchema.virtual("fullName").get(function () {
+userSchema.virtual('fullName').get(function () {
   return `${this.firstName} ${this.lastName}`;
 });
 
@@ -133,7 +133,7 @@ userSchema.virtual("fullName").get(function () {
  * Virtual to check if account is locked
  * Time Complexity: O(1)
  */
-userSchema.virtual("isLocked").get(function () {
+userSchema.virtual('isLocked').get(function () {
   return !!(this.lockUntil && this.lockUntil > Date.now());
 });
 
@@ -142,18 +142,14 @@ userSchema.virtual("isLocked").get(function () {
  * Time Complexity: O(1) but computationally expensive (intentional)
  * Uses bcrypt with configurable rounds for security
  */
-userSchema.pre('save', async function() {
+userSchema.pre('save', async function () {
   // Only hash if password is modified
   if (!this.isModified('password')) return;
 
-  try {
-    // Hash password with salt rounds from config
-    const salt = await bcrypt.genSalt(config.security.bcryptRounds);
-    this.password = await bcrypt.hash(this.password, salt);
-    this.passwordChangedAt = Date.now();
-  } catch (error) {
-    throw error; // Let error propagate
-  }
+  // Hash password with salt rounds from config
+  const salt = await bcrypt.genSalt(config.security.bcryptRounds);
+  this.password = await bcrypt.hash(this.password, salt);
+  this.passwordChangedAt = Date.now();
 });
 
 /**
@@ -184,10 +180,7 @@ userSchema.methods.incLoginAttempts = async function () {
   const updates = { $inc: { loginAttempts: 1 } };
 
   // Lock account if max attempts exceeded
-  if (
-    this.loginAttempts + 1 >= config.security.maxLoginAttempts &&
-    !this.isLocked
-  ) {
+  if (this.loginAttempts + 1 >= config.security.maxLoginAttempts && !this.isLocked) {
     updates.$set = { lockUntil: Date.now() + config.security.lockoutTime };
   }
 
@@ -222,6 +215,6 @@ userSchema.statics.findByIdLean = function (id) {
   return this.findById(id).lean();
 };
 
-const User = mongoose.model("User", userSchema);
+const User = mongoose.model('User', userSchema);
 
 export default User;

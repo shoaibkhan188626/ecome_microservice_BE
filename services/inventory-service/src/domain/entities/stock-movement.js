@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * Stock Movement Model - Audit Trail for Inventory Changes
@@ -19,7 +19,7 @@ const stockMovementSchema = new mongoose.Schema(
     //inventory reference
     inventoryId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Inventory",
+      ref: 'Inventory',
       required: true,
       index: true,
     },
@@ -41,15 +41,15 @@ const stockMovementSchema = new mongoose.Schema(
     type: {
       type: String,
       enum: [
-        "purchase", //stock received from supplier
-        "sale", //stock sold to customer
-        "return", // customer return
-        "adjustment", // manual adjustment
-        "transfer", //transfer between warehouse
-        "damage", //damaged goods
-        "reservation", //reservation of stock
-        "release", //Reservation released
-        "commit", //reservation committed to sale
+        'purchase', //stock received from supplier
+        'sale', //stock sold to customer
+        'return', // customer return
+        'adjustment', // manual adjustment
+        'transfer', //transfer between warehouse
+        'damage', //damaged goods
+        'reservation', //reservation of stock
+        'release', //Reservation released
+        'commit', //reservation committed to sale
       ],
 
       required: true,
@@ -86,14 +86,7 @@ const stockMovementSchema = new mongoose.Schema(
     //Reference Information
     referenceType: {
       type: String,
-      enum: [
-        "order",
-        "purchase_order",
-        "transfer",
-        "adjustment",
-        "return",
-        "order",
-      ],
+      enum: ['order', 'purchase_order', 'transfer', 'adjustment', 'return', 'order'],
     },
 
     referenceId: {
@@ -102,7 +95,7 @@ const stockMovementSchema = new mongoose.Schema(
     //wareHouse location
     warehouse: {
       type: String,
-      default: "main",
+      default: 'main',
       index: true,
     },
     fromWarehouse: String,
@@ -112,7 +105,7 @@ const stockMovementSchema = new mongoose.Schema(
 
     performedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
     },
     performedBySystem: {
       type: Boolean,
@@ -167,14 +160,11 @@ stockMovementSchema.static.recordMovement = async function (data) {
 /**
  * Static : Get movements by inventory
  */
-stockMovementSchema.static.findByInventory = function (
-  inventoryId,
-  limit = 50,
-) {
+stockMovementSchema.static.findByInventory = function (inventoryId, limit = 50) {
   return this.find({ inventoryId })
     .sort({ createdAt: -1 })
     .limit(limit)
-    .populate("performedBy", "firstName", "lastName email");
+    .populate('performedBy', 'firstName', 'lastName email');
 };
 
 /**
@@ -201,11 +191,7 @@ stockMovementSchema.static.findByProduct = function (productId, options = {}) {
  * Static : Get movement summary
  */
 
-stockMovementSchema.static.getSummary = async function (
-  productId,
-  startDate,
-  endDate,
-) {
+stockMovementSchema.static.getSummary = async function (productId, startDate, endDate) {
   const match = { productId };
 
   if (startDate || endDate) {
@@ -218,15 +204,15 @@ stockMovementSchema.static.getSummary = async function (
     { $match: match },
     {
       $group: {
-        _id: "$type",
-        totalQuantity: { $sum: "$quantityChange" },
+        _id: '$type',
+        totalQuantity: { $sum: '$quantityChange' },
         count: { $sum: 1 },
-        totalValue: { $sum: "$totalValue" },
+        totalValue: { $sum: '$totalValue' },
       },
     },
     { $sort: { totalQuantity: -1 } },
   ]);
 };
 
-const StockMovement = mongoose.model("StockMovement", stockMovementSchema);
+const StockMovement = mongoose.model('StockMovement', stockMovementSchema);
 export default StockMovement;

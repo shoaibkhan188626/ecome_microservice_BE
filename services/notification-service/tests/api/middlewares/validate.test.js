@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { validateSendNotification } from "../../../src/api/middlewares/validate.js";
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { validateSendNotification } from '../../../src/api/middlewares/validate.js';
 
-vi.mock("@ecommerce/common", () => ({
+vi.mock('@ecommerce/common', () => ({
   ResponseHandler: {
     error: vi.fn((res, code, message, status) => {
       res.status(status).json({ error: { code, message } });
@@ -9,7 +9,7 @@ vi.mock("@ecommerce/common", () => ({
   },
 }));
 
-describe("validateSendNotification", () => {
+describe('validateSendNotification', () => {
   let mockReq;
   let mockRes;
   let mockNext;
@@ -24,12 +24,12 @@ describe("validateSendNotification", () => {
     mockNext = vi.fn();
   });
 
-  it("should call next for valid email notification", () => {
+  it('should call next for valid email notification', () => {
     mockReq.body = {
-      channel: "email",
-      recipient: { email: "test@example.com" },
-      subject: "Test",
-      message: "Hello",
+      channel: 'email',
+      recipient: { email: 'test@example.com' },
+      subject: 'Test',
+      message: 'Hello',
     };
 
     validateSendNotification(mockReq, mockRes, mockNext);
@@ -37,10 +37,10 @@ describe("validateSendNotification", () => {
     expect(mockNext).toHaveBeenCalled();
   });
 
-  it("should reject invalid channel", () => {
+  it('should reject invalid channel', () => {
     mockReq.body = {
-      channel: "invalid",
-      recipient: { email: "test@example.com" },
+      channel: 'invalid',
+      recipient: { email: 'test@example.com' },
     };
 
     validateSendNotification(mockReq, mockRes, mockNext);
@@ -49,9 +49,9 @@ describe("validateSendNotification", () => {
     expect(mockRes.status).toHaveBeenCalledWith(400);
   });
 
-  it("should reject missing recipient", () => {
+  it('should reject missing recipient', () => {
     mockReq.body = {
-      channel: "email",
+      channel: 'email',
       recipient: null,
     };
 
@@ -61,10 +61,10 @@ describe("validateSendNotification", () => {
     expect(mockRes.status).toHaveBeenCalledWith(400);
   });
 
-  it("should reject email channel without email in recipient", () => {
+  it('should reject email channel without email in recipient', () => {
     mockReq.body = {
-      channel: "email",
-      recipient: { phone: "123" },
+      channel: 'email',
+      recipient: { phone: '123' },
     };
 
     validateSendNotification(mockReq, mockRes, mockNext);
@@ -72,11 +72,11 @@ describe("validateSendNotification", () => {
     expect(mockNext).not.toHaveBeenCalled();
   });
 
-  it("should accept valid SMS notification", () => {
+  it('should accept valid SMS notification', () => {
     mockReq.body = {
-      channel: "sms",
-      recipient: { phone: "+1234567890" },
-      message: "Hello",
+      channel: 'sms',
+      recipient: { phone: '+1234567890' },
+      message: 'Hello',
     };
 
     validateSendNotification(mockReq, mockRes, mockNext);
@@ -84,11 +84,11 @@ describe("validateSendNotification", () => {
     expect(mockNext).toHaveBeenCalled();
   });
 
-  it("should accept valid push notification", () => {
+  it('should accept valid push notification', () => {
     mockReq.body = {
-      channel: "push",
-      recipient: { deviceToken: "token123" },
-      message: "Hello",
+      channel: 'push',
+      recipient: { deviceToken: 'token123' },
+      message: 'Hello',
     };
 
     validateSendNotification(mockReq, mockRes, mockNext);

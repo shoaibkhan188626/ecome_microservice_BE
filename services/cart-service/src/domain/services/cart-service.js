@@ -1,12 +1,8 @@
-import Cart from "../entities/cart.js";
-import { createLogger, HTTPClient, DateHelper } from "@ecommerce/common";
-import config from "../../config/index.js";
+import Cart from '../entities/cart.js';
+import { createLogger, HTTPClient, DateHelper } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "cart-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('cart-service', config.logLevel, config.isProduction);
 
 /**
  * Cart Service - Business Logic for Shopping Cart
@@ -47,7 +43,7 @@ class CartService {
 
       return cart;
     } catch (error) {
-      logger.error("Get cart error:", error);
+      logger.error('Get cart error:', error);
       throw error;
     }
   }
@@ -75,15 +71,11 @@ class CartService {
         createdAt: new Date().toISOString(),
       };
 
-      await this.redis.set(
-        cartKey,
-        JSON.stringify(guestCart),
-        config.cart.guestCartExpiry,
-      );
+      await this.redis.set(cartKey, JSON.stringify(guestCart), config.cart.guestCartExpiry);
 
       return guestCart;
     } catch (error) {
-      logger.error("Get guest cart error:", error);
+      logger.error('Get guest cart error:', error);
       throw error;
     }
   }
@@ -97,27 +89,20 @@ class CartService {
       const { productId, variantId, sku, quantity } = itemData;
 
       // Validate product exists and get details
-      const product = await this.catalogService.get(
-        `/api/products/${productId}`,
-      );
+      const product = await this.catalogService.get(`/api/products/${productId}`);
 
       if (!product.success) {
-        throw new Error("Product not found");
+        throw new Error('Product not found');
       }
 
       // Check stock availability
-      const availability = await this.inventoryService.post(
-        "/api/inventory/check",
-        {
-          sku,
-          quantity,
-        },
-      );
+      const availability = await this.inventoryService.post('/api/inventory/check', {
+        sku,
+        quantity,
+      });
 
       if (!availability.data.canFulfill) {
-        throw new Error(
-          `Insufficient stock. Available: ${availability.data.available}`,
-        );
+        throw new Error(`Insufficient stock. Available: ${availability.data.available}`);
       }
 
       const productData = product.data;
@@ -128,11 +113,8 @@ class CartService {
         name: productData.name,
         price: productData.salePrice || productData.basePrice,
         quantity,
-        image:
-          productData.primaryImage?.url || productData.images?.[0]?.url || null,
-        attributes: variantId
-          ? this.extractVariantAttributes(productData, variantId)
-          : {},
+        image: productData.primaryImage?.url || productData.images?.[0]?.url || null,
+        attributes: variantId ? this.extractVariantAttributes(productData, variantId) : {},
       };
 
       if (isGuest) {
@@ -142,22 +124,18 @@ class CartService {
 
         // Check max items limit
         if (cart.items.length >= config.cart.maxItems) {
-          throw new Error(
-            `Maximum ${config.cart.maxItems} items allowed in cart`,
-          );
+          throw new Error(`Maximum ${config.cart.maxItems} items allowed in cart`);
         }
 
         cart.addItem(item);
         await cart.save();
 
-        logger.info(
-          `Item added to cart: ${sku} x${quantity} for user ${userId}`,
-        );
+        logger.info(`Item added to cart: ${sku} x${quantity} for user ${userId}`);
 
         return cart;
       }
     } catch (error) {
-      logger.error("Add item error:", error);
+      logger.error('Add item error:', error);
       throw error;
     }
   }
@@ -178,18 +156,11 @@ class CartService {
 
     // Recalculate totals
     cart.itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
-    cart.subtotal = cart.items.reduce(
-      (sum, i) => sum + i.price * i.quantity,
-      0,
-    );
+    cart.subtotal = cart.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     cart.total = cart.subtotal;
 
     const cartKey = `guest_cart:${sessionId}`;
-    await this.redis.set(
-      cartKey,
-      JSON.stringify(cart),
-      config.cart.guestCartExpiry,
-    );
+    await this.redis.set(cartKey, JSON.stringify(cart), config.cart.guestCartExpiry);
 
     logger.info(`Item added to guest cart: ${item.sku} x${item.quantity}`);
 
@@ -210,11 +181,7 @@ class CartService {
   ) {
     try {
       if (isGuest) {
-        return await this.updateGuestItemQuantity(
-          sessionId,
-          productId,
-          quantity,
-        );
+        return await this.updateGuestItemQuantity(sessionId, productId, quantity);
       }
 
       const cart = await this.getCart(userId);
@@ -222,18 +189,16 @@ class CartService {
       const updated = cart.updateItemQuantity(productId, variantId, quantity);
 
       if (!updated) {
-        throw new Error("Item not found in cart");
+        throw new Error('Item not found in cart');
       }
 
       await cart.save();
 
-      logger.info(
-        `Item quantity updated: ${productId} = ${quantity} for user ${userId}`,
-      );
+      logger.info(`Item quantity updated: ${productId} = ${quantity} for user ${userId}`);
 
       return cart;
     } catch (error) {
-      logger.error("Update item quantity error:", error);
+      logger.error('Update item quantity error:', error);
       throw error;
     }
   }
@@ -247,7 +212,7 @@ class CartService {
     const item = cart.items.find((i) => i.productId === productId);
 
     if (!item) {
-      throw new Error("Item not found in cart");
+      throw new Error('Item not found in cart');
     }
 
     if (quantity <= 0) {
@@ -258,18 +223,11 @@ class CartService {
 
     // Recalculate totals
     cart.itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
-    cart.subtotal = cart.items.reduce(
-      (sum, i) => sum + i.price * i.quantity,
-      0,
-    );
+    cart.subtotal = cart.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     cart.total = cart.subtotal;
 
     const cartKey = `guest_cart:${sessionId}`;
-    await this.redis.set(
-      cartKey,
-      JSON.stringify(cart),
-      config.cart.guestCartExpiry,
-    );
+    await this.redis.set(cartKey, JSON.stringify(cart), config.cart.guestCartExpiry);
 
     return cart;
   }
@@ -278,13 +236,7 @@ class CartService {
    * Remove item from cart
    * Time Complexity: O(n)
    */
-  async removeItem(
-    userId,
-    productId,
-    variantId,
-    isGuest = false,
-    sessionId = null,
-  ) {
+  async removeItem(userId, productId, variantId, isGuest = false, sessionId = null) {
     try {
       if (isGuest) {
         return await this.removeGuestItem(sessionId, productId);
@@ -299,7 +251,7 @@ class CartService {
 
       return cart;
     } catch (error) {
-      logger.error("Remove item error:", error);
+      logger.error('Remove item error:', error);
       throw error;
     }
   }
@@ -314,18 +266,11 @@ class CartService {
 
     // Recalculate totals
     cart.itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0);
-    cart.subtotal = cart.items.reduce(
-      (sum, i) => sum + i.price * i.quantity,
-      0,
-    );
+    cart.subtotal = cart.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     cart.total = cart.subtotal;
 
     const cartKey = `guest_cart:${sessionId}`;
-    await this.redis.set(
-      cartKey,
-      JSON.stringify(cart),
-      config.cart.guestCartExpiry,
-    );
+    await this.redis.set(cartKey, JSON.stringify(cart), config.cart.guestCartExpiry);
 
     return cart;
   }
@@ -339,7 +284,7 @@ class CartService {
       if (isGuest) {
         const cartKey = `guest_cart:${sessionId}`;
         await this.redis.del(cartKey);
-        return { message: "Guest cart cleared" };
+        return { message: 'Guest cart cleared' };
       }
 
       const cart = await this.getCart(userId);
@@ -350,7 +295,7 @@ class CartService {
 
       return cart;
     } catch (error) {
-      logger.error("Clear cart error:", error);
+      logger.error('Clear cart error:', error);
       throw error;
     }
   }
@@ -380,13 +325,11 @@ class CartService {
       const cartKey = `guest_cart:${sessionId}`;
       await this.redis.del(cartKey);
 
-      logger.info(
-        `Guest cart merged for user: ${userId} - ${guestCart.items.length} items`,
-      );
+      logger.info(`Guest cart merged for user: ${userId} - ${guestCart.items.length} items`);
 
       return userCart;
     } catch (error) {
-      logger.error("Merge cart error:", error);
+      logger.error('Merge cart error:', error);
       throw error;
     }
   }
@@ -411,9 +354,7 @@ class CartService {
 
         try {
           // Check if product still exists
-          const productResponse = await this.catalogService.get(
-            `/api/products/${item.productId}`,
-          );
+          const productResponse = await this.catalogService.get(`/api/products/${item.productId}`);
 
           if (!productResponse.success) {
             logger.warn(`Product not found in cart: ${item.productId}`);
@@ -424,7 +365,7 @@ class CartService {
           const product = productResponse.data;
 
           // Check if product is still active
-          if (!product.isActive || product.status !== "active") {
+          if (!product.isActive || product.status !== 'active') {
             logger.warn(`Inactive product in cart: ${item.productId}`);
             itemsToRemove.push(item);
             continue;
@@ -435,21 +376,16 @@ class CartService {
 
           // Update price if changed
           if (item.price !== currentPrice) {
-            logger.info(
-              `Price changed for ${item.sku}: ${item.price} -> ${currentPrice}`,
-            );
+            logger.info(`Price changed for ${item.sku}: ${item.price} -> ${currentPrice}`);
             cart.items[i].price = currentPrice;
             cartModified = true;
           }
 
           // Check stock availability
-          const availabilityResponse = await this.inventoryService.post(
-            "/api/inventory/check",
-            {
-              sku: item.sku,
-              quantity: item.quantity,
-            },
-          );
+          const availabilityResponse = await this.inventoryService.post('/api/inventory/check', {
+            sku: item.sku,
+            quantity: item.quantity,
+          });
 
           if (!availabilityResponse.data.canFulfill) {
             const available = availabilityResponse.data.available;
@@ -458,9 +394,7 @@ class CartService {
               logger.warn(`Out of stock item in cart: ${item.sku}`);
               itemsToRemove.push(item);
             } else if (available < item.quantity) {
-              logger.info(
-                `Adjusting quantity for ${item.sku}: ${item.quantity} -> ${available}`,
-              );
+              logger.info(`Adjusting quantity for ${item.sku}: ${item.quantity} -> ${available}`);
               cart.items[i].quantity = available;
               cartModified = true;
             }
@@ -485,7 +419,7 @@ class CartService {
 
       return cart;
     } catch (error) {
-      logger.error("Validate cart error:", error);
+      logger.error('Validate cart error:', error);
       // Return cart as-is if validation fails completely
       return cart;
     }
@@ -522,7 +456,7 @@ class CartService {
       // Return empty object if no variant found
       return {};
     } catch (error) {
-      logger.error("Extract variant attributes error:", error);
+      logger.error('Extract variant attributes error:', error);
       return {};
     }
   }

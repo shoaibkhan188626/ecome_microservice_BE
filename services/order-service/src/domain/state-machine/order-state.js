@@ -14,23 +14,23 @@
  */
 
 export const OrderStates = {
-  PENDING: "pending",
-  CONFIRMED: "confirmed",
-  PROCESSING: "processing",
-  SHIPPED: "shipped",
-  DELIVERED: "delivered",
-  CANCELLED: "cancelled",
-  FAILED: "failed",
+  PENDING: 'pending',
+  CONFIRMED: 'confirmed',
+  PROCESSING: 'processing',
+  SHIPPED: 'shipped',
+  DELIVERED: 'delivered',
+  CANCELLED: 'cancelled',
+  FAILED: 'failed',
 };
 
 export const OrderEvents = {
-  PAYMENT_RECEIVED: "payment_received",
-  PAYMENT_FAILED: "payment_failed",
-  START_PROCESSING: "start_processing",
-  SHIP_ORDER: "ship_order",
-  DELIVER_ORDER: "deliver_order",
-  CANCEL_ORDER: "cancel_order",
-  FAIL_ORDER: "fail_order",
+  PAYMENT_RECEIVED: 'payment_received',
+  PAYMENT_FAILED: 'payment_failed',
+  START_PROCESSING: 'start_processing',
+  SHIP_ORDER: 'ship_order',
+  DELIVER_ORDER: 'deliver_order',
+  CANCEL_ORDER: 'cancel_order',
+  FAIL_ORDER: 'fail_order',
 };
 
 /**
@@ -88,9 +88,5 @@ export const getNextState = (currentState, event) => {
  * Check if state is terminal (no more transitions)
  */
 export const isTerminalState = (state) => {
-  return [
-    OrderStates.DELIVERED,
-    OrderStates.CANCELLED,
-    OrderStates.FAILED,
-  ].includes(state);
+  return [OrderStates.DELIVERED, OrderStates.CANCELLED, OrderStates.FAILED].includes(state);
 };

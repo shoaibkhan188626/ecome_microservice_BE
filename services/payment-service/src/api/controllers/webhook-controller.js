@@ -1,16 +1,8 @@
-import {
-  createLogger,
-  webhookIdempotency,
-  WebhookEvent,
-} from "@ecommerce/common";
-import config from "../../config/index.js";
-import paymentService from "../../domain/services/payment-service.js";
+import { createLogger, WebhookEvent } from '@ecommerce/common';
+import config from '../../config/index.js';
+import paymentService from '../../domain/services/payment-service.js';
 
-const logger = createLogger(
-  "payment-service:webhook",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('payment-service:webhook', config.logLevel, config.isProduction);
 
 /**
  * Webhook Controller with Idempotency Protection
@@ -32,9 +24,7 @@ class WebhookController {
       // If we reach here, this is a new webhook or retry after failure
 
       if (!req.rawBody) {
-        throw new Error(
-          "Missing rawBody (signature verification requires raw payload)",
-        );
+        throw new Error('Missing rawBody (signature verification requires raw payload)');
       }
 
       // Verify signature and process payment
@@ -43,20 +33,20 @@ class WebhookController {
         req.headers, // Fixed: was req.header (should be req.headers)
       );
 
-      // Update webhook event with order/payment reference
-      if (req.webhookEvent && payment) {
+      // Always settle the idempotency record, even when no payment
+      // matched, otherwise retries would be stuck at 409 forever.
+      if (req.webhookEvent) {
         await WebhookEvent.findByIdAndUpdate(req.webhookEvent._id, {
-          orderId: payment.orderId,
-          paymentId: payment.paymentId,
-          status: "completed",
+          ...(payment ? { orderId: payment.orderId, paymentId: payment.paymentId } : {}),
+          status: 'completed',
           processedAt: new Date(),
-          result: { paymentId: payment.paymentId, status: payment.status },
+          result: payment
+            ? { paymentId: payment.paymentId, status: payment.status }
+            : { matched: false },
         });
       }
 
-      logger.info(
-        `Razorpay webhook processed: ${payment?.paymentId || "unknown"}`,
-      );
+      logger.info(`Razorpay webhook processed: ${payment?.paymentId || 'unknown'}`);
 
       return res.status(200).json({
         received: true,
@@ -64,7 +54,7 @@ class WebhookController {
         eventId: req.webhookEvent?.providerEventId,
       });
     } catch (err) {
-      logger.error("Razorpay webhook failed", {
+      logger.error('Razorpay webhook failed', {
         error: err.message,
         eventId: req.webhookEvent?.providerEventId,
       });
@@ -72,14 +62,14 @@ class WebhookController {
       // Update webhook event as failed
       if (req.webhookEvent) {
         await WebhookEvent.findByIdAndUpdate(req.webhookEvent._id, {
-          status: "failed",
+          status: 'failed',
           errorMessage: err.message,
           processedAt: new Date(),
         });
       }
 
       // Signature errors should be 400
-      const statusCode = err.message.includes("signature") ? 400 : 500;
+      const statusCode = err.message.includes('signature') ? 400 : 500;
       return res.status(statusCode).json({
         received: false,
         error: err.message,
@@ -96,31 +86,26 @@ class WebhookController {
       // Idempotency check is done by middleware
 
       if (!req.rawBody) {
-        throw new Error(
-          "Missing rawBody (signature verification requires raw payload)",
-        );
+        throw new Error('Missing rawBody (signature verification requires raw payload)');
       }
 
       // Verify signature and process payment
-      const payment = await paymentService.handleStripeWebhook(
-        req.rawBody,
-        req.headers,
-      );
+      const payment = await paymentService.handleStripeWebhook(req.rawBody, req.headers);
 
-      // Update webhook event with order/payment reference
-      if (req.webhookEvent && payment) {
+      // Always settle the idempotency record, even when no payment
+      // matched, otherwise retries would be stuck at 409 forever.
+      if (req.webhookEvent) {
         await WebhookEvent.findByIdAndUpdate(req.webhookEvent._id, {
-          orderId: payment.orderId,
-          paymentId: payment.paymentId,
-          status: "completed",
+          ...(payment ? { orderId: payment.orderId, paymentId: payment.paymentId } : {}),
+          status: 'completed',
           processedAt: new Date(),
-          result: { paymentId: payment.paymentId, status: payment.status },
+          result: payment
+            ? { paymentId: payment.paymentId, status: payment.status }
+            : { matched: false },
         });
       }
 
-      logger.info(
-        `Stripe webhook processed: ${payment?.paymentId || "unknown"}`,
-      );
+      logger.info(`Stripe webhook processed: ${payment?.paymentId || 'unknown'}`);
 
       return res.status(200).json({
         received: true,
@@ -128,7 +113,7 @@ class WebhookController {
         eventId: req.webhookEvent?.providerEventId,
       });
     } catch (err) {
-      logger.error("Stripe webhook failed", {
+      logger.error('Stripe webhook failed', {
         error: err.message,
         eventId: req.webhookEvent?.providerEventId,
       });
@@ -136,13 +121,13 @@ class WebhookController {
       // Update webhook event as failed
       if (req.webhookEvent) {
         await WebhookEvent.findByIdAndUpdate(req.webhookEvent._id, {
-          status: "failed",
+          status: 'failed',
           errorMessage: err.message,
           processedAt: new Date(),
         });
       }
 
-      const statusCode = err.message.includes("signature") ? 400 : 500;
+      const statusCode = err.message.includes('signature') ? 400 : 500;
       return res.status(statusCode).json({
         received: false,
         error: err.message,
@@ -162,7 +147,7 @@ class WebhookController {
       }).lean();
 
       if (!event) {
-        return res.status(404).json({ error: "Webhook event not found" });
+        return res.status(404).json({ error: 'Webhook event not found' });
       }
 
       return res.json({
@@ -177,7 +162,7 @@ class WebhookController {
         errorMessage: event.errorMessage,
       });
     } catch (err) {
-      logger.error("Get webhook status failed", { error: err.message });
+      logger.error('Get webhook status failed', { error: err.message });
       return res.status(500).json({ error: err.message });
     }
   }
@@ -196,11 +181,7 @@ class WebhookController {
       const skip = (parseInt(page) - 1) * parseInt(limit);
 
       const [events, total] = await Promise.all([
-        WebhookEvent.find(query)
-          .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(parseInt(limit))
-          .lean(),
+        WebhookEvent.find(query).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)).lean(),
         WebhookEvent.countDocuments(query),
       ]);
 
@@ -222,7 +203,7 @@ class WebhookController {
         },
       });
     } catch (err) {
-      logger.error("List webhooks failed", { error: err.message });
+      logger.error('List webhooks failed', { error: err.message });
       return res.status(500).json({ error: err.message });
     }
   }

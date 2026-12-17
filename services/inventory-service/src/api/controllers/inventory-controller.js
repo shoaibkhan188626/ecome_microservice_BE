@@ -1,11 +1,7 @@
-import { ResponseHandler, createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import { ResponseHandler, createLogger, isAdminUser, isServiceRequest } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "inventory-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('inventory-service', config.logLevel, config.isProduction);
 
 class InventoryController {
   constructor(inventoryService) {
@@ -17,11 +13,11 @@ class InventoryController {
       const inventory = await this.inventoryService.create(req.body);
       return ResponseHandler.success(res, inventory, 201);
     } catch (error) {
-      logger.error("Create inventory controller error:", error);
-      if (error.message.includes("already exists")) {
+      logger.error('Create inventory controller error:', error);
+      if (error.message.includes('already exists')) {
         return ResponseHandler.conflict(res, error.message);
       }
-      return ResponseHandler.error(res, "CREATE_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'CREATE_FAILED', error.message, 400);
     }
   }
 
@@ -33,8 +29,8 @@ class InventoryController {
       const inventory = await this.inventoryService.getBySKU(sku, warehouse);
       return ResponseHandler.success(res, inventory);
     } catch (error) {
-      logger.error("Get inventory controller error:", error);
-      return ResponseHandler.notFound(res, "Inventory");
+      logger.error('Get inventory controller error:', error);
+      return ResponseHandler.notFound(res, 'Inventory');
     }
   }
 
@@ -43,14 +39,11 @@ class InventoryController {
       const { productId } = req.params;
       const { warehouse } = req.query;
 
-      const inventories = await this.inventoryService.getByProduct(
-        productId,
-        warehouse,
-      );
+      const inventories = await this.inventoryService.getByProduct(productId, warehouse);
       return ResponseHandler.success(res, inventories);
     } catch (error) {
-      logger.error("Get inventory by product error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get inventory by product error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -60,20 +53,23 @@ class InventoryController {
 
       if (!sku || !quantity) {
         return ResponseHandler.validationError(res, [
-          { field: "sku", message: "SKU is required" },
-          { field: "quantity", message: "Quantity is required" },
+          { field: 'sku', message: 'SKU is required' },
+          { field: 'quantity', message: 'Quantity is required' },
         ]);
       }
 
-      const availability = await this.inventoryService.checkAvailability(
-        sku,
-        quantity,
-        warehouse,
-      );
+      const availability = await this.inventoryService.checkAvailability(sku, quantity, warehouse);
+      // Public availability is a yes/no answer. Exact stock counts are
+      // only returned to admin users and internal service callers
+      // (cart/order services call this with the service key).
+      if (!isServiceRequest(req) && !isAdminUser(req.user)) {
+        const canFulfill = Boolean(availability?.canFulfill ?? availability?.canFulFill);
+        return ResponseHandler.success(res, { sku, canFulfill });
+      }
       return ResponseHandler.success(res, availability);
     } catch (error) {
-      logger.error("Check availability error:", error);
-      return ResponseHandler.error(res, "CHECK_FAILED", error.message, 400);
+      logger.error('Check availability error:', error);
+      return ResponseHandler.error(res, 'CHECK_FAILED', error.message, 400);
     }
   }
 
@@ -81,36 +77,21 @@ class InventoryController {
     try {
       const { sku, quantity, reservationId, ttl } = req.body;
 
-      const inventory = await this.inventoryService.reserveStock(
-        sku,
-        quantity,
-        reservationId,
-        ttl,
-      );
+      const inventory = await this.inventoryService.reserveStock(sku, quantity, reservationId, ttl);
       return ResponseHandler.success(res, {
         inventory,
-        message: "Stock reserved successfully",
+        message: 'Stock reserved successfully',
         reservationId,
       });
     } catch (error) {
-      logger.error("Reserve stock controller error:", error);
-      if (error.message.includes("Insufficient")) {
-        return ResponseHandler.error(
-          res,
-          "INSUFFICIENT_STOCK",
-          error.message,
-          409,
-        );
+      logger.error('Reserve stock controller error:', error);
+      if (error.message.includes('Insufficient')) {
+        return ResponseHandler.error(res, 'INSUFFICIENT_STOCK', error.message, 409);
       }
-      if (error.message.includes("lock")) {
-        return ResponseHandler.error(
-          res,
-          "LOCK_FAILED",
-          "Unable to acquire lock, try again",
-          503,
-        );
+      if (error.message.includes('lock')) {
+        return ResponseHandler.error(res, 'LOCK_FAILED', 'Unable to acquire lock, try again', 503);
       }
-      return ResponseHandler.error(res, "RESERVE_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'RESERVE_FAILED', error.message, 400);
     }
   }
 
@@ -125,11 +106,11 @@ class InventoryController {
       );
       return ResponseHandler.success(res, {
         inventory,
-        message: "Reservation released successfully",
+        message: 'Reservation released successfully',
       });
     } catch (error) {
-      logger.error("Release reservation error:", error);
-      return ResponseHandler.error(res, "RELEASE_FAILED", error.message, 400);
+      logger.error('Release reservation error:', error);
+      return ResponseHandler.error(res, 'RELEASE_FAILED', error.message, 400);
     }
   }
 
@@ -139,26 +120,22 @@ class InventoryController {
 
       if (!orderId) {
         return ResponseHandler.validationError(res, [
-          { field: "orderId", message: "Order ID is required" },
+          { field: 'orderId', message: 'Order ID is required' },
         ]);
       }
 
-      const inventory = await this.inventoryService.commitReservation(
-        sku,
-        quantity,
-        orderId,
-      );
+      const inventory = await this.inventoryService.commitReservation(sku, quantity, orderId);
       return ResponseHandler.success(res, {
         inventory,
-        message: "Reservation committed successfully",
+        message: 'Reservation committed successfully',
         orderId,
       });
     } catch (error) {
-      logger.error("Commit reservation error:", error);
-      if (error.message.includes("Insufficient")) {
-        return ResponseHandler.error(res, "COMMIT_FAILED", error.message, 409);
+      logger.error('Commit reservation error:', error);
+      if (error.message.includes('Insufficient')) {
+        return ResponseHandler.error(res, 'COMMIT_FAILED', error.message, 409);
       }
-      return ResponseHandler.error(res, "COMMIT_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'COMMIT_FAILED', error.message, 400);
     }
   }
 
@@ -167,19 +144,14 @@ class InventoryController {
       const { sku, quantity, reason } = req.body;
       const userId = req.user?.id || null;
 
-      const inventory = await this.inventoryService.adjustStock(
-        sku,
-        quantity,
-        reason,
-        userId,
-      );
+      const inventory = await this.inventoryService.adjustStock(sku, quantity, reason, userId);
       return ResponseHandler.success(res, {
         inventory,
-        message: "Stock adjusted successfully",
+        message: 'Stock adjusted successfully',
       });
     } catch (error) {
-      logger.error("Adjust stock error:", error);
-      return ResponseHandler.error(res, "ADJUST_FAILED", error.message, 400);
+      logger.error('Adjust stock error:', error);
+      return ResponseHandler.error(res, 'ADJUST_FAILED', error.message, 400);
     }
   }
 
@@ -190,8 +162,8 @@ class InventoryController {
       const items = await this.inventoryService.getLowStock(warehouse);
       return ResponseHandler.success(res, items);
     } catch (error) {
-      logger.error("Get low stock error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get low stock error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -206,28 +178,22 @@ class InventoryController {
         limit: parseInt(req.query.limit) || 100,
       };
 
-      const movements = await this.inventoryService.getMovements(
-        productId,
-        options,
-      );
+      const movements = await this.inventoryService.getMovements(productId, options);
       return ResponseHandler.success(res, movements);
     } catch (error) {
-      logger.error("Get movements error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get movements error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
   async updateSettings(req, res) {
     try {
       const { sku } = req.params;
-      const inventory = await this.inventoryService.updateSettings(
-        sku,
-        req.body,
-      );
+      const inventory = await this.inventoryService.updateSettings(sku, req.body);
       return ResponseHandler.success(res, inventory);
     } catch (error) {
-      logger.error("Update settings error:", error);
-      return ResponseHandler.error(res, "UPDATE_FAILED", error.message, 400);
+      logger.error('Update settings error:', error);
+      return ResponseHandler.error(res, 'UPDATE_FAILED', error.message, 400);
     }
   }
 }
