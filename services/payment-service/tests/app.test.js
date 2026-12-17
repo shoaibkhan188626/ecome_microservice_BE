@@ -30,7 +30,7 @@ describe('PaymentServiceApp', () => {
 
     // Mock DB connection
     mockDbConnection = {
-      isConnected: vi.fn().mockReturnValue(true),
+      isConnected: true,
     };
 
     // Create app instance
@@ -61,7 +61,7 @@ describe('PaymentServiceApp', () => {
     });
 
     it('should return degraded status when DB is disconnected', async () => {
-      mockDbConnection.isConnected.mockReturnValue(false);
+      mockDbConnection.isConnected = false;
 
       const response = await request(app.getApp())
         .get('/health')

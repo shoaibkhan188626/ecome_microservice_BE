@@ -112,7 +112,7 @@ export class PaymentServiceApp {
       };
 
       try {
-        if (this.dbConnection?.isConnected?.()) {
+        if (this.dbConnection?.isConnected) {
           health.database = 'connected';
         } else {
           health.database = 'disconnected';

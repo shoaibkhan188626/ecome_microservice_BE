@@ -25,7 +25,7 @@ describe('PaymentServer Integration', () => {
       dbConnection: {
         connect: vi.fn().mockResolvedValue(undefined),
         disconnect: vi.fn().mockResolvedValue(undefined),
-        isConnected: () => true,
+        isConnected: true,
       },
       outboxPublisher: {
         start: vi.fn().mockResolvedValue(undefined),
