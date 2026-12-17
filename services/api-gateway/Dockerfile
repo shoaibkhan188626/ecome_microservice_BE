@@ -14,7 +14,7 @@
 # - No .env files are copied (see .dockerignore); configuration is
 #   injected at runtime by Compose / the orchestrator.
 
-FROM node:20.11.0-alpine AS deps
+FROM node:20.19.6-alpine AS deps
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc ./
@@ -37,7 +37,7 @@ COPY packages/common/src ./packages/common/src
 COPY services/api-gateway/src ./services/api-gateway/src
 COPY services/api-gateway/index.js ./services/api-gateway/index.js
 
-FROM node:20.11.0-alpine AS runtime
+FROM node:20.19.6-alpine AS runtime
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
