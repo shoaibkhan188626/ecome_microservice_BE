@@ -526,6 +526,7 @@ services:
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+      - PAYMENT_MOCK_MODE=${PAYMENT_MOCK_MODE:-false}
     depends_on:
       mongodb:
         condition: service_healthy
