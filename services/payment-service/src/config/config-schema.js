@@ -64,19 +64,26 @@ export const configSchema = Joi.object({
     'any.required': 'RAZORPAY_WEBHOOK_SECRET is required',
   }),
 
-  // Stripe (Optional)
-  STRIPE_SECRET_KEY: Joi.string().optional(),
+  // Stripe (Optional). Compose passes empty strings for unset optional
+  // values, so empty means disabled rather than a validation error.
+  STRIPE_SECRET_KEY: Joi.string().allow('').optional(),
 
-  STRIPE_WEBHOOK_SECRET: Joi.string().when('STRIPE_SECRET_KEY', {
-    is: Joi.exist(),
-    then: Joi.required(),
-    otherwise: Joi.optional(),
+  STRIPE_WEBHOOK_SECRET: Joi.when('STRIPE_SECRET_KEY', {
+    is: Joi.string().min(1).required(),
+    then: Joi.string().min(1).required().messages({
+      'any.required': 'STRIPE_WEBHOOK_SECRET is required when Stripe is enabled',
+      'string.empty': 'STRIPE_WEBHOOK_SECRET is required when Stripe is enabled',
+    }),
+    otherwise: Joi.string().allow('').optional(),
   }),
 
-  STRIPE_PUBLISHABLE_KEY: Joi.string().when('STRIPE_SECRET_KEY', {
-    is: Joi.exist(),
-    then: Joi.required(),
-    otherwise: Joi.optional(),
+  STRIPE_PUBLISHABLE_KEY: Joi.when('STRIPE_SECRET_KEY', {
+    is: Joi.string().min(1).required(),
+    then: Joi.string().min(1).required().messages({
+      'any.required': 'STRIPE_PUBLISHABLE_KEY is required when Stripe is enabled',
+      'string.empty': 'STRIPE_PUBLISHABLE_KEY is required when Stripe is enabled',
+    }),
+    otherwise: Joi.string().allow('').optional(),
   }),
 
   DEFAULT_CURRENCY: Joi.string().default('INR'),
