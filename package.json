@@ -44,7 +44,8 @@
     "docker:prod:config": "docker compose -f docker-compose.prod.yml config --quiet",
     "clean": "turbo run clean && rimraf node_modules",
     "build:common": "pnpm --filter @ecommerce/common build",
-    "test:integration": "turbo run test:integration"
+    "test:integration": "turbo run test:integration",
+    "smoke:health": "node tests/e2e/health-check.mjs"
   },
   "lint-staged": {
     "*.{js,jsx}": [
