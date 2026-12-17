@@ -1,12 +1,7 @@
-import { createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
-import axios from "axios";
+import { createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "notification-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('notification-service', config.logLevel, config.isProduction);
 
 /**
  * Production-Grade SMS Service using Fonoster SDK
@@ -32,7 +27,7 @@ class FonosterSMSService {
   constructor() {
     this.client = null;
     this.isInitialized = false;
-    this.circuitBreakerState = "closed";
+    this.circuitBreakerState = 'closed';
     this.failureCount = 0;
     this.failureThreshold = 5;
     this.resetTimeout = 60000;
@@ -53,14 +48,12 @@ class FonosterSMSService {
 
     try {
       if (!config.sms.apiKey || !config.sms.apiSecret) {
-        logger.warn(
-          "Fonoster SMS service not configured - running in mock mode",
-        );
+        logger.warn('Fonoster SMS service not configured - running in mock mode');
         this.isInitialized = true;
         return;
       }
       //dynamic import of fonoster SDK
-      const { Fonoster } = await import("@fonoster/sdk");
+      const { Fonoster } = await import('@fonoster/sdk');
 
       this.client = new Fonoster({
         endpoint: config.sms.fonosterUrl,
@@ -71,12 +64,12 @@ class FonosterSMSService {
       //verify connection
       await this.verifyConnection();
       this.isInitialized = true;
-      logger.info("Fonoster SMS service initialized successfully");
+      logger.info('Fonoster SMS service initialized successfully');
     } catch (error) {
-      logger.error("Fonoster SMS service initialization failed:", error);
+      logger.error('Fonoster SMS service initialization failed:', error);
 
       if (config.isDevelopment) {
-        logger.warn("Running in MOCK MODE - sms will be logged not sent");
+        logger.warn('Running in MOCK MODE - sms will be logged not sent');
         this.isInitialized = true;
       } else {
         throw error;
@@ -91,14 +84,14 @@ class FonosterSMSService {
   async verifyConnection() {
     try {
       if (!this.client) {
-        throw new Error("Client not initialized");
+        throw new Error('Client not initialized');
       }
 
-      const numbers = await this.client.numbers.listNumbers({ pageSize: 1 });
-      logger.info("Fonoster connection verified");
+      await this.client.numbers.listNumbers({ pageSize: 1 });
+      logger.info('Fonoster connection verified');
       return true;
     } catch (error) {
-      logger.error("Fonoster connection verification failed:", error);
+      logger.error('Fonoster connection verification failed:', error);
       throw error;
     }
   }
@@ -118,10 +111,8 @@ class FonosterSMSService {
       }
 
       //Check circuit breaker
-      if (this.circuitBreakerState === "open") {
-        throw new Error(
-          "Circuit breaker is OPEN - Fonoster service temporarily unavailable",
-        );
+      if (this.circuitBreakerState === 'open') {
+        throw new Error('Circuit breaker is OPEN - Fonoster service temporarily unavailable');
       }
 
       //validate phone number
@@ -144,7 +135,7 @@ class FonosterSMSService {
       return result;
     } catch (error) {
       this.recordFailure();
-      logger.error("Send SMS error:", error);
+      logger.error('Send SMS error:', error);
 
       // Retry logic with exponential backoff
       const retryCount = options.retryCount ?? 0;
@@ -180,10 +171,10 @@ class FonosterSMSService {
 
       return {
         success: true,
-        provider: "fonoster",
+        provider: 'fonoster',
         ref: response.ref,
         messageId: response.messageId,
-        status: response.status || "queued",
+        status: response.status || 'queued',
         segment: this.calculateSegments(message),
         timestamp: new Date().toISOString(),
         metadata: {
@@ -193,7 +184,7 @@ class FonosterSMSService {
         },
       };
     } catch (error) {
-      logger.error("Fonoster API error:", error);
+      logger.error('Fonoster API error:', error);
       throw new Error(`Fonoster API :${error.message}`);
     }
   }
@@ -209,10 +200,10 @@ class FonosterSMSService {
 
     return {
       success: true,
-      provider: "mock",
+      provider: 'mock',
       ref: mockRef,
       messageId: mockRef,
-      status: "delivered",
+      status: 'delivered',
       segments: this.calculateSegments(message),
       timestamp: new Date().toISOString(),
       metadata: {
@@ -234,8 +225,8 @@ class FonosterSMSService {
   async sendOTP(to, otp, expiryMinutes = 10) {
     const message = `Your verification code is : ${otp}\n\nValid for ${expiryMinutes} minutes. \n Do not share this code with anyone`;
     return await this.sendSMS(to, message, {
-      priority: "high",
-      template: "otp",
+      priority: 'high',
+      template: 'otp',
     });
   }
 
@@ -249,18 +240,17 @@ class FonosterSMSService {
 
       processing: `⚙️ Order ${orderNumber} is being prepared.\n\nExpected ship date: 1-2 business days.`,
 
-      shipped: `📦 Great news! Order ${orderNumber} has shipped.\n\n${trackingUrl ? `Track: ${trackingUrl}` : "Check your email for tracking."}`,
+      shipped: `📦 Great news! Order ${orderNumber} has shipped.\n\n${trackingUrl ? `Track: ${trackingUrl}` : 'Check your email for tracking.'}`,
 
       delivered: `🎉 Order ${orderNumber} delivered!\n\nEnjoy your purchase. Please rate your experience.`,
 
       cancelled: `❌ Order ${orderNumber} cancelled.\n\nFull refund will be processed within 5-7 days.`,
     };
 
-    const message =
-      templates[status] || `Order ${orderNumber} status: ${status}`;
+    const message = templates[status] || `Order ${orderNumber} status: ${status}`;
 
     return await this.sendSMS(to, message, {
-      priority: status === "shipped" ? "high" : "normal",
+      priority: status === 'shipped' ? 'high' : 'normal',
       template: `order_${status}`,
     });
   }
@@ -300,14 +290,10 @@ class FonosterSMSService {
           // Stagger requests within batch to avoid rate limiting
           await this.delay(index * this.rateLimitDelay);
 
-          const result = await this.sendSMS(
-            recipient.phone,
-            recipient.message,
-            {
-              ...options,
-              metadata: recipient.metadata,
-            },
-          );
+          const result = await this.sendSMS(recipient.phone, recipient.message, {
+            ...options,
+            metadata: recipient.metadata,
+          });
 
           results.success.push({
             phone: recipient.phone,
@@ -349,7 +335,7 @@ class FonosterSMSService {
       }
 
       if (!this.client) {
-        return { status: "mock", ref: messageRef };
+        return { status: 'mock', ref: messageRef };
       }
 
       const message = await this.client.message.getMessage({ ref: messageRef });
@@ -365,7 +351,7 @@ class FonosterSMSService {
         errorMessage: message.errorMessage,
       };
     } catch (error) {
-      logger.error("Get message status error:", error);
+      logger.error('Get message status error:', error);
       throw error;
     }
   }
@@ -389,13 +375,14 @@ class FonosterSMSService {
 
   sanitizedMessage(message) {
     let sanitized = String(message)
-      .replace(/[\u0000-\u001F\u007F-\u009F]/g, "") // Control characters
+      // eslint-disable-next-line no-control-regex -- intentionally stripping control characters
+      .replace(/[\u0000-\u001F\u007F-\u009F]/g, '')
       .trim();
 
     const maxLength = 480;
 
     if (sanitized.length > maxLength) {
-      sanitized = sanitized.substring(0, maxLength - 3) + "...";
+      sanitized = sanitized.substring(0, maxLength - 3) + '...';
       logger.warn(`Message truncated to ${maxLength} characters`);
     }
     return sanitized;
@@ -406,6 +393,7 @@ class FonosterSMSService {
    */
 
   calculateSegments(message) {
+    // eslint-disable-next-line no-control-regex -- detecting non-ASCII for SMS segment sizing
     const hasUnicode = /[^\x00-\x7F]/.test(message);
     const charsPerSegment = hasUnicode ? 70 : 160;
     return Math.ceil(message.length / charsPerSegment);
@@ -417,9 +405,9 @@ class FonosterSMSService {
 
   recordSuccess() {
     this.failureCount = 0;
-    if (this.circuitBreakerState === "half-open") {
-      this.circuitBreakerState = "closed";
-      logger.info("Circuit breaker is CLOSED - service recovered");
+    if (this.circuitBreakerState === 'half-open') {
+      this.circuitBreakerState = 'closed';
+      logger.info('Circuit breaker is CLOSED - service recovered');
     }
   }
 
@@ -431,16 +419,14 @@ class FonosterSMSService {
     this.failureCount++;
 
     if (this.failureCount >= this.failureThreshold) {
-      this.circuitBreakerState = "open";
-      logger.error(
-        `Circuit breaker OPEN - ${this.failureCount} consecutive failures`,
-      );
+      this.circuitBreakerState = 'open';
+      logger.error(`Circuit breaker OPEN - ${this.failureCount} consecutive failures`);
 
       //auto reset to half open after timeout
       setTimeout(() => {
-        this.circuitBreakerState = "half-open";
+        this.circuitBreakerState = 'half-open';
         this.failureCount = 0;
-        logger.info("Circuit breaker HALF-OPEN - attempting recovery");
+        logger.info('Circuit breaker HALF-OPEN - attempting recovery');
       }, this.resetTimeout);
     }
   }
@@ -457,7 +443,7 @@ class FonosterSMSService {
    */
 
   isAvailable() {
-    return this.isInitialized && this.circuitBreakerState !== "open";
+    return this.isInitialized && this.circuitBreakerState !== 'open';
   }
 
   /**
@@ -470,7 +456,7 @@ class FonosterSMSService {
       circuitBreaker: this.circuitBreakerState,
       failureCount: this.failureCount,
       queueLength: this.messageQueue.length,
-      provider: this.client ? "fonoster" : "mock",
+      provider: this.client ? 'fonoster' : 'mock',
     };
   }
 
@@ -478,13 +464,10 @@ class FonosterSMSService {
     if (this.isProcessingQueue || this.messageQueue.length === 0) return;
 
     this.isProcessingQueue = true;
-    logger.info(
-      `Starting to process internal SMS queue: ${this.messageQueue.length} messages`,
-    );
+    logger.info(`Starting to process internal SMS queue: ${this.messageQueue.length} messages`);
 
     while (this.messageQueue.length > 0) {
-      const { to, message, options, resolve, reject } =
-        this.messageQueue.shift();
+      const { to, message, options, resolve, reject } = this.messageQueue.shift();
 
       try {
         const result = await this.sendSMS(to, message, {
@@ -497,17 +480,17 @@ class FonosterSMSService {
       }
 
       if (this.messageQueue.length > 0) {
-        logger.info("Internal SMS queue processing complete");
+        logger.info('Internal SMS queue processing complete');
       }
     }
 
     this.isProcessingQueue = false;
-    logger.info("Internal SMS queue processing complete");
+    logger.info('Internal SMS queue processing complete');
   }
 
   /** Graceful shutdown */
   async shutdown() {
-    logger.info("Shutting down Fonoster SMS service...");
+    logger.info('Shutting down Fonoster SMS service...');
 
     if (this.messageQueue.length > 0) {
       logger.info(`Waiting for ${this.messageQueue.length} messages to finish`);
@@ -515,7 +498,7 @@ class FonosterSMSService {
     }
 
     this.isInitialized = false;
-    logger.info("Fonoster SMS service shutdown complete");
+    logger.info('Fonoster SMS service shutdown complete');
   }
 }
 

@@ -8,11 +8,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/**/*.js",
-    "lint:fix": "eslint src/**/*.js --fix",
+    "lint": "eslint \"src/**/*.js\"",
+    "lint:fix": "eslint \"src/**/*.js\" --fix",
     "format": "prettier --write \"src/**/*.{js,json}\"",
     "clean": "rimraf dist coverage .turbo",
-    "build": "echo 'No build step needed - ES modules'"
+    "build": "echo 'No build step needed - ES modules'",
+    "test:unit": "vitest run"
   },
   "keywords": [
     "microservices",
@@ -44,7 +45,7 @@
     "winston": "^3.11.0"
   },
   "devDependencies": {
-    "eslint": "^8.55.0",
+    "eslint": "^9.39.2",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-import": "^2.29.1",
     "prettier": "^3.1.0",

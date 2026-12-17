@@ -1,1 +1,1 @@
-export {RedisClient} from './redis-client.js'
+export { RedisClient } from './redis-client.js';

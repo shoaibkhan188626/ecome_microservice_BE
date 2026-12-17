@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "MONGODB_URI", "REDIS_URL"];
+    return ['PORT', 'MONGODB_URI', 'REDIS_URL'];
   }
 
   get mongoUri() {
@@ -31,8 +31,8 @@ class Config extends BaseConfig {
 
   get services() {
     return {
-      catalog: process.env.CATALOG_SERVICE_URL || "http://localhost:3002",
-      inventory: process.env.INVENTORY_SERVICE_URL || "http://localhost:3003",
+      catalog: process.env.CATALOG_SERVICE_URL || 'http://localhost:3002',
+      inventory: process.env.INVENTORY_SERVICE_URL || 'http://localhost:3003',
     };
   }
 }

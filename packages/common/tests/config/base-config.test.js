@@ -46,7 +46,7 @@ describe('BaseConfig', () => {
   it('should validate port number', () => {
     process.env.PORT = '999999';
 
-    expect(() => new BaseConfig()).toThrow(/"port" must be a valid port number/);
+    expect(() => new BaseConfig()).toThrow(/"port" must be a valid port/);
   });
 
   it('should provide environment helper methods', () => {

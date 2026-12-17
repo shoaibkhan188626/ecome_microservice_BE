@@ -35,11 +35,41 @@ export {
 } from './infrastructure/observability/metrics.js';
 
 // Errors
-export { AppError } from './errors/app-error.js';
+export {
+  AppError,
+  ValidationError,
+  NotFoundError,
+  UnauthorizedError,
+  ForbiddenError,
+  ConflictError,
+  RateLimitError,
+  ServiceUnavailableError,
+  InsufficientStockError,
+} from './errors/app-error.js';
 
 // Middlewares
 export { createErrorHandler } from './middlewares/error-handler.js';
 export { requestIdMiddleware } from './middlewares/request-id.js';
+export {
+  ADMIN_ROLES,
+  SERVICE_API_KEY_HEADER,
+  authenticate,
+  optionalAuthenticate,
+  requireUserOrService,
+  requireService,
+  requireRoles,
+  requireAdmin,
+  requireAdminOrService,
+  requireOwnerOrAdminOrService,
+  canAccessOwnedResource,
+  isAdminUser,
+  isServiceRequest,
+  parseAuth,
+  resolveJwtSecret,
+  resolveServiceApiKey,
+  serviceAuthHeaders,
+  timingSafeStringEqual,
+} from './middlewares/auth.js';
 
 // Utils
 export { createLogger } from './utils/logger.js';
@@ -47,6 +77,7 @@ export { HTTPClient } from './utils/http-client.js';
 export { JWTHelper } from './utils/jwt-helper.js';
 export { ResponseHandler } from './utils/response-handler.js';
 export { DateHelper } from './utils/date-helper.js';
+export { parseAllowedOrigins, resolveCorsOptions } from './utils/cors.js';
 export { PasswordHelper } from './utils/password-helper.js';
 
 // Helpers

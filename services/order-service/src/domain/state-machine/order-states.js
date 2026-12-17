@@ -5,4 +5,4 @@ export {
   canTransition,
   getNextState,
   isTerminalState,
-} from "./order-state.js";
+} from './order-state.js';

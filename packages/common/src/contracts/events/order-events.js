@@ -17,7 +17,7 @@ export function createOrderCreatedEvent(order, metadata = {}) {
       currency: order.currency || 'INR',
       shippingAddress: order.shippingAddress,
     },
-    { source: 'order-service', ...metadata }
+    { source: 'order-service', ...metadata },
   );
 }
 
@@ -28,7 +28,7 @@ export function createOrderConfirmedEvent(order, metadata = {}) {
       orderId: order._id?.toString() || order.id,
       userId: order.userId,
     },
-    { source: 'order-service', ...metadata }
+    { source: 'order-service', ...metadata },
   );
 }
 
@@ -45,6 +45,6 @@ export function createOrderCancelledEvent(order, reason, metadata = {}) {
         quantity: item.quantity,
       })),
     },
-    { source: 'order-service', ...metadata }
+    { source: 'order-service', ...metadata },
   );
 }

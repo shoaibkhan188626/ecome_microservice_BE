@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "MONGODB_URI"];
+    return ['PORT', 'MONGODB_URI'];
   }
 
   get mongoUri() {
@@ -33,19 +33,17 @@ class Config extends BaseConfig {
   get images() {
     return {
       maxSize: parseInt(process.env.MAX_IMAGE_SIZE, 10) || 5242880,
-      allowedTypes: (
-        process.env.ALLOWED_IMAGE_TYPES || "image/jpeg,image/png,image/webp"
-      ).split(","),
-      thumbnailSizes: (
-        process.env.THUMBNAIL_SIZES || "200x200,400x400,800x800"
-      ).split(","),
+      allowedTypes: (process.env.ALLOWED_IMAGE_TYPES || 'image/jpeg,image/png,image/webp').split(
+        ',',
+      ),
+      thumbnailSizes: (process.env.THUMBNAIL_SIZES || '200x200,400x400,800x800').split(','),
     };
   }
 
   // Search Configuration
   get search() {
     return {
-      enabled: process.env.ENABLE_SEARCH === "true",
+      enabled: process.env.ENABLE_SEARCH === 'true',
     };
   }
 }

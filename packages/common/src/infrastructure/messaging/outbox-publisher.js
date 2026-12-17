@@ -1,9 +1,9 @@
-import { RabbitMQClient } from "./rabbitmq.js";
+import { RabbitMQClient } from './rabbitmq.js';
 
 export class OutboxPublisher {
   constructor(options = {}) {
     this.rabbitmqUrl = options.rabbitmqUrl;
-    this.exchange = options.exchange || "outbox.events";
+    this.exchange = options.exchange || 'outbox.events';
     this.intervalMs = options.intervalMs || 5000;
     this.batchSize = options.batchSize || 100;
     this.logger = options.logger || console;
@@ -20,12 +20,12 @@ export class OutboxPublisher {
     await this.rabbit.connect(this.rabbitmqUrl);
 
     // Ensure exchange exists
-    await this.rabbit.channel.assertExchange(this.exchange, "topic", {
+    await this.rabbit.channel.assertExchange(this.exchange, 'topic', {
       durable: true,
     });
 
     this.isRunning = true;
-    this.logger.info("Outbox publisher started");
+    this.logger.info('Outbox publisher started');
 
     // Start processing loop
     this.processLoop();
@@ -40,7 +40,7 @@ export class OutboxPublisher {
     if (this.rabbit) {
       await this.rabbit.disconnect();
     }
-    this.logger.info("Outbox publisher stopped");
+    this.logger.info('Outbox publisher stopped');
   }
 
   async processLoop() {
@@ -52,7 +52,7 @@ export class OutboxPublisher {
         const delay = processed > 0 ? 100 : this.intervalMs;
         await this.delay(delay);
       } catch (error) {
-        this.logger.error("Error in outbox processing loop:", error);
+        this.logger.error('Error in outbox processing loop:', error);
         await this.delay(this.intervalMs);
       }
     }
@@ -60,8 +60,7 @@ export class OutboxPublisher {
 
   async processBatch() {
     // Dynamic import to avoid circular dependency
-    const { default: OutboxEvent } =
-      await import("../database/outbox-events.js");
+    const { default: OutboxEvent } = await import('../database/outbox-events.js');
 
     const events = await OutboxEvent.findPending(this.batchSize);
 
@@ -74,7 +73,7 @@ export class OutboxPublisher {
         await this.publishEvent(event);
 
         // Mark as published
-        event.status = "published";
+        event.status = 'published';
         event.publishedAt = new Date();
         await event.save();
 
@@ -110,8 +109,8 @@ export class OutboxPublisher {
         messageId: event.eventId,
         correlationId: event.correlationId,
         headers: {
-          "x-event-type": event.eventType,
-          "x-aggregate-type": event.aggregateType,
+          'x-event-type': event.eventType,
+          'x-aggregate-type': event.aggregateType,
         },
       },
     );
@@ -122,15 +121,14 @@ export class OutboxPublisher {
     event.lastError = error.message;
 
     if (event.retryCount >= event.maxRetries) {
-      event.status = "failed";
+      event.status = 'failed';
       this.logger.error(
         `Outbox event ${event.eventId} failed permanently after ${event.retryCount} retries`,
       );
     } else {
       // Exponential backoff: 1s, 5s, 15s, 30s, 60s
       const backoffDelays = [1000, 5000, 15000, 30000, 60000];
-      const delay =
-        backoffDelays[Math.min(event.retryCount - 1, backoffDelays.length - 1)];
+      const delay = backoffDelays[Math.min(event.retryCount - 1, backoffDelays.length - 1)];
       event.nextAttemptAt = new Date(Date.now() + delay);
 
       this.logger.warn(

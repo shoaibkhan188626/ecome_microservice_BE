@@ -5,7 +5,7 @@
 export class PaymentGateway {
   constructor(config) {
     this.config = config;
-    this.provider = "base";
+    this.provider = 'base';
   }
 
   /**
@@ -13,8 +13,8 @@ export class PaymentGateway {
    * @param {Object} paymentData - { amount, currency, orderId, customer }
    * @returns {Promise<Object>} { paymentId, clientSecret, status }
    */
-  async createPayment(paymentData) {
-    throw new Error("createPayment must be implemented");
+  async createPayment(_paymentData) {
+    throw new Error('createPayment must be implemented');
   }
 
   /**
@@ -22,8 +22,8 @@ export class PaymentGateway {
    * @param {Object} paymentData - Provider-specific data
    * @returns {Promise<Object>} { success, paymentId, orderId, status }
    */
-  async verifyPayment(paymentData) {
-    throw new Error("verifyPayment must be implemented");
+  async verifyPayment(_paymentData) {
+    throw new Error('verifyPayment must be implemented');
   }
 
   /**
@@ -32,8 +32,8 @@ export class PaymentGateway {
    * @param {Number} amount
    * @returns {Promise<Object>}
    */
-  async capturePayment(paymentId, amount) {
-    throw new Error("capturePayment must be implemented");
+  async capturePayment(_paymentId, _amount) {
+    throw new Error('capturePayment must be implemented');
   }
 
   /**
@@ -42,8 +42,8 @@ export class PaymentGateway {
    * @param {Number} amount - Optional partial refund
    * @returns {Promise<Object>}
    */
-  async refundPayment(paymentId, amount = null) {
-    throw new Error("refundPayment must be implemented");
+  async refundPayment(_paymentId, _amount = null) {
+    throw new Error('refundPayment must be implemented');
   }
 
   /**
@@ -51,8 +51,8 @@ export class PaymentGateway {
    * @param {String} paymentId
    * @returns {Promise<Object>}
    */
-  async getPaymentStatus(paymentId) {
-    throw new Error("getPaymentStatus must be implemented");
+  async getPaymentStatus(_paymentId) {
+    throw new Error('getPaymentStatus must be implemented');
   }
 
   /**
@@ -61,7 +61,7 @@ export class PaymentGateway {
    * @param {String} signature
    * @returns {Boolean}
    */
-  verifyWebhookSignature(payload, signature) {
-    throw new Error("verifyWebhookSignature must be implemented");
+  verifyWebhookSignature(_payload, _signature) {
+    throw new Error('verifyWebhookSignature must be implemented');
   }
 }

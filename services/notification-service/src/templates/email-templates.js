@@ -8,7 +8,7 @@ export const emailTemplates = {
    * Welcome Email
    */
   welcome: (data) => ({
-    subject: `Welcome to ${data.platformName || "Our Platform"}!`,
+    subject: `Welcome to ${data.platformName || 'Our Platform'}!`,
     html: `
       <!DOCTYPE html>
       <html>
@@ -85,12 +85,12 @@ export const emailTemplates = {
                 .map(
                   (item) => `
                 <div class="item">
-                  <strong>${item.name || "Item"}</strong><br>
+                  <strong>${item.name || 'Item'}</strong><br>
                   Qty: ${item.quantity || 1} × $${(item.price ?? 0).toFixed(2)} = $${((item.quantity || 1) * (item.price ?? 0)).toFixed(2)}
                 </div>
               `,
                 )
-                .join("")}
+                .join('')}
               
               <div class="total">
                 Total: $${data.total.toFixed(2)}
@@ -145,8 +145,8 @@ export const emailTemplates = {
               <h3>Tracking Information</h3>
               <p>Order: ${data.orderNumber}</p>
               <div class="tracking-number">${data.trackingNumber}</div>
-              <p>Carrier: ${data.carrier || "Standard Shipping"}</p>
-              <p>Estimated Delivery: ${data.estimatedDelivery || "3-5 business days"}</p>
+              <p>Carrier: ${data.carrier || 'Standard Shipping'}</p>
+              <p>Estimated Delivery: ${data.estimatedDelivery || '3-5 business days'}</p>
             </div>
             
             <p style="text-align: center; margin: 30px 0;">
@@ -167,7 +167,7 @@ export const emailTemplates = {
    * Password Reset
    */
   passwordReset: (data) => ({
-    subject: "Password Reset Request",
+    subject: 'Password Reset Request',
     html: `
       <!DOCTYPE html>
       <html>

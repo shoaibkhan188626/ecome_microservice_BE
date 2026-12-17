@@ -43,13 +43,7 @@ export class CacheHelper {
    */
   async withLock(key, fn, lockTTL = 10000) {
     const lockKey = `lock:${key}`;
-    const acquired = await this.redis.client.set(
-      lockKey,
-      "1",
-      "PX",
-      lockTTL,
-      "NX",
-    );
+    const acquired = await this.redis.client.set(lockKey, '1', 'PX', lockTTL, 'NX');
 
     if (!acquired) {
       // Wait and retry

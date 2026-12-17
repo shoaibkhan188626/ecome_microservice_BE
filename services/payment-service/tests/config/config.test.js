@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import Config from '../../src/config/index.js';
+import { Config } from '../../src/config/index.js';
 
 describe('Config', () => {
   let originalEnv;
@@ -8,6 +8,7 @@ describe('Config', () => {
     originalEnv = { ...process.env };
     // Set required env vars
     process.env = {
+      SERVICE_NAME: 'payment-service',
       PORT: '3005',
       MONGODB_URI: 'mongodb://localhost:27017/payment_test',
       REDIS_URL: 'redis://localhost:6379',
@@ -37,21 +38,21 @@ describe('Config', () => {
   });
 
   it('should validate Stripe config when enabled', () => {
-    process.env.STRIPE_SECRET_KEY = 'sk_test_123';
+    process.env.STRIPE_SECRET_KEY = 'test-only-stripe-secret';
 
     expect(() => new Config()).toThrow(/STRIPE_WEBHOOK_SECRET.*required/);
 
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_123';
-    process.env.STRIPE_PUBLISHABLE_KEY = 'pk_test_123';
+    process.env.STRIPE_PUBLISHABLE_KEY = 'test-only-stripe-publishable';
 
     const config = new Config();
     expect(config.isStripeEnabled).toBe(true);
-    expect(config.stripe.secretKey).toBe('sk_test_123');
+    expect(config.stripe.secretKey).toBe('test-only-stripe-secret');
   });
 
   it('should throw error for invalid port', () => {
     process.env.PORT = '999999';
-    expect(() => new Config()).toThrow(/PORT must be a valid port number/);
+    expect(() => new Config()).toThrow(/"port" must be a valid port/);
   });
 
   it('should throw error for invalid MongoDB URI', () => {
@@ -61,7 +62,7 @@ describe('Config', () => {
 
   it('should throw error for invalid environment', () => {
     process.env.NODE_ENV = 'invalid';
-    expect(() => new Config()).toThrow(/NODE_ENV.*must be one of/);
+    expect(() => new Config()).toThrow(/"nodeEnv" must be one of/);
   });
 
   it('should handle payment provider configuration', () => {

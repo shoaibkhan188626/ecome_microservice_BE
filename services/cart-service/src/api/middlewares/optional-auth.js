@@ -1,33 +1,10 @@
-import { JWTHelper } from "@ecommerce/common";
-import config from "../../config/index.js";
+import { optionalAuthenticate } from '@ecommerce/common';
 
 /**
- * an optional authentication middleware
- * attaches user info if token is present, but does not fail if missing
+ * Optional authentication: attaches req.user when a valid JWT is present,
+ * otherwise the request continues as a guest (guest cart flow).
+ * Verification is the shared implementation from @ecommerce/common —
+ * no fallback secret; an unverifiable token is simply treated as guest.
  */
-
-export const optionalAuth = (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return next();
-    }
-
-    const token = authHeader.substring(7);
-
-    const jwtHelper = new JWTHelper(
-      process.env.JWT_SECRET || "temp-secret",
-      process.env.JWT_REFRESH_SECRET || "temp-secret",
-    );
-
-    const decoded = jwtHelper.verifyAccessToken(token);
-
-    req.user = {
-      id: decoded.sub,
-      email: decoded.email,
-      role: decoded.role,
-    };
-  } catch (error) {}
-  next();
-};
+export const optionalAuth = optionalAuthenticate;
+export default optionalAuth;

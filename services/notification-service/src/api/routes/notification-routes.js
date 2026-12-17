@@ -1,8 +1,8 @@
-import express from "express";
-import notificationController from "../controllers/notification-controller.js";
-import { asyncHandler } from "@ecommerce/common";
-import { authenticate, authorize } from "../middlewares/auth.js";
-import { validateSendNotification } from "../middlewares/validate.js";
+import express from 'express';
+import notificationController from '../controllers/notification-controller.js';
+import { asyncHandler } from '@ecommerce/common';
+import { authenticate, authorize } from '../middlewares/auth.js';
+import { validateSendNotification } from '../middlewares/validate.js';
 
 const router = express.Router();
 
@@ -10,39 +10,39 @@ const router = express.Router();
  * POST /api/notifications/send - Send custom notification (Admin only)
  */
 router.post(
-  "/send",
+  '/send',
   authenticate,
-  authorize("admin"),
+  authorize('admin'),
   validateSendNotification,
-  asyncHandler(notificationController.sendCustom.bind(notificationController))
+  asyncHandler(notificationController.sendCustom.bind(notificationController)),
 );
 
 /**
  * GET /api/notifications/my - Get current user's notifications
  */
 router.get(
-  "/my",
+  '/my',
   authenticate,
-  asyncHandler(notificationController.getMyNotifications.bind(notificationController))
+  asyncHandler(notificationController.getMyNotifications.bind(notificationController)),
 );
 
 /**
  * PATCH /api/notifications/:id/read - Mark notification as read
  */
 router.patch(
-  "/:id/read",
+  '/:id/read',
   authenticate,
-  asyncHandler(notificationController.markAsRead.bind(notificationController))
+  asyncHandler(notificationController.markAsRead.bind(notificationController)),
 );
 
 /**
  * POST /api/notifications/retry-failed - Retry failed notifications (Admin only)
  */
 router.post(
-  "/retry-failed",
+  '/retry-failed',
   authenticate,
-  authorize("admin"),
-  asyncHandler(notificationController.retryFailed.bind(notificationController))
+  authorize('admin'),
+  asyncHandler(notificationController.retryFailed.bind(notificationController)),
 );
 
 export default router;

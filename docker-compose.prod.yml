@@ -478,6 +478,7 @@ services:
       - INVENTORY_SERVICE_URL=http://inventory-service:3003
       - CATALOG_SERVICE_URL=http://catalog-service:3002
       - PAYMENT_SERVICE_URL=http://payment-service:3006
+      - DEFAULT_CURRENCY=${DEFAULT_CURRENCY:-INR}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -515,6 +516,7 @@ services:
       - NODE_ENV=production
       - PORT=3006
       - SERVICE_NAME=payment-service
+      - DEFAULT_CURRENCY=${DEFAULT_CURRENCY:-INR}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/payment_db?authSource=admin
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379

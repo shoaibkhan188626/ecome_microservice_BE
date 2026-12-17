@@ -1,12 +1,8 @@
-import config from "../../config/index.js";
-import { createLogger } from "@ecommerce/common";
-import { randomBytes } from "crypto";
+import config from '../../config/index.js';
+import { createLogger } from '@ecommerce/common';
+import { randomBytes } from 'crypto';
 
-const logger = createLogger(
-  "inventory-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('inventory-service', config.logLevel, config.isProduction);
 
 class LockManager {
   constructor(redisClient) {
@@ -16,21 +12,15 @@ class LockManager {
 
   async acquireLock(resource, ttl = config.lock.ttl) {
     const lockKey = `lock:${resource}`;
-    const lockValue = randomBytes(16).toString("hex");
+    const lockValue = randomBytes(16).toString('hex');
     const retryCount = config.lock.retryCount;
     const retryDelay = config.lock.retryDelay;
 
     for (let i = 0; i < retryCount; i++) {
       try {
-        const result = await this.redis.client.set(
-          lockKey,
-          lockValue,
-          "PX",
-          ttl,
-          "NX",
-        );
+        const result = await this.redis.client.set(lockKey, lockValue, 'PX', ttl, 'NX');
 
-        if (result === "OK") {
+        if (result === 'OK') {
           this.locks.set(lockKey, lockValue);
           logger.debug(`Lock acquired: ${lockKey}`);
           return lockValue;
@@ -44,9 +34,7 @@ class LockManager {
       }
     }
 
-    logger.warn(
-      `Failed to acquire lock: ${lockKey} after ${retryCount} attempts`,
-    );
+    logger.warn(`Failed to acquire lock: ${lockKey} after ${retryCount} attempts`);
     return null;
   }
 
@@ -62,12 +50,7 @@ class LockManager {
         end
       `;
 
-      const result = await this.redis.client.eval(
-        script,
-        1,
-        lockKey,
-        lockValue,
-      );
+      const result = await this.redis.client.eval(script, 1, lockKey, lockValue);
 
       if (result === 1) {
         this.locks.delete(lockKey);

@@ -6,73 +6,107 @@ import { ErrorCodes } from '@ecommerce/common';
 describe('PaymentService', () => {
   let paymentService;
   let mockGateway;
-  let mockRepository;
-  let mockPublisher;
+  let savedPayments;
 
   beforeEach(() => {
     mockGateway = {
-      createPayment: vi.fn(),
-      verifyPayment: vi.fn(),
+      createPaymentIntent: vi.fn(),
+      getPaymentStatus: vi.fn(),
+      capturePayment: vi.fn(),
       refundPayment: vi.fn(),
     };
+    savedPayments = [];
 
-    mockRepository = {
-      create: vi.fn(),
-      findById: vi.fn(),
-      update: vi.fn(),
-    };
+    // In-memory stand-in for the Mongoose Payment model.
+    class FakePayment {
+      constructor(data) {
+        Object.assign(this, createTestPayment(), data);
+      }
+      addLog() {}
+      async save() {
+        savedPayments.push(this);
+        return this;
+      }
+      static findOne = vi.fn().mockResolvedValue(null);
+      static findById = vi.fn();
+    }
 
-    mockPublisher = {
-      publish: vi.fn(),
-    };
-
-    paymentService = new PaymentService(mockGateway, mockRepository, mockPublisher);
+    paymentService = new PaymentService({
+      paymentModel: FakePayment,
+      gateways: { razorpay: mockGateway },
+    });
   });
 
   describe('createPayment', () => {
-    it('should create a payment successfully', async () => {
-      const paymentData = {
+    it('creates a provider intent and persists a pending payment', async () => {
+      mockGateway.createPaymentIntent.mockResolvedValue({
+        provider: 'razorpay',
+        providerPaymentId: null,
+        providerOrderId: 'order_123',
+        amount: 1000,
+        currency: 'INR',
+        clientData: { orderId: 'order_123' },
+      });
+
+      const result = await paymentService.createPayment({
         orderId: 'order-123',
+        userId: 'user-123',
         amount: 1000,
         currency: 'INR',
-      };
+        provider: 'razorpay',
+      });
 
-      const gatewayResponse = {
-        id: 'gateway-payment-123',
+      expect(mockGateway.createPaymentIntent).toHaveBeenCalledWith({
+        orderId: 'order-123',
+        userId: 'user-123',
         amount: 1000,
         currency: 'INR',
-      };
-
-      mockGateway.createPayment.mockResolvedValue(gatewayResponse);
-      mockRepository.create.mockResolvedValue(
-        createTestPayment({
-          orderId: paymentData.orderId,
-          amount: paymentData.amount,
-        }),
-      );
-
-      const result = await paymentService.createPayment(paymentData);
-
-      expect(result).toBeDefined();
-      expect(result.orderId).toBe(paymentData.orderId);
-      expect(result.amount).toBe(paymentData.amount);
-      expect(mockGateway.createPayment).toHaveBeenCalledWith(paymentData);
-      expect(mockRepository.create).toHaveBeenCalled();
+        metadata: undefined,
+      });
+      expect(result.payment.orderId).toBe('order-123');
+      expect(result.payment.amount).toBe(1000);
+      expect(result.payment.status).toBe('pending');
+      expect(result.clientData).toEqual({ orderId: 'order_123' });
+      expect(savedPayments).toHaveLength(1);
     });
 
-    it('should throw error if gateway fails', async () => {
-      const paymentData = {
-        orderId: 'order-123',
-        amount: 1000,
-      };
+    it('wraps gateway failures in a PaymentGatewayError', async () => {
+      mockGateway.createPaymentIntent.mockRejectedValue(new Error('Gateway error'));
 
-      mockGateway.createPayment.mockRejectedValue(new Error('Gateway error'));
+      await expect(
+        paymentService.createPayment({
+          orderId: 'order-123',
+          userId: 'user-123',
+          amount: 1000,
+          currency: 'INR',
+          provider: 'razorpay',
+        }),
+      ).rejects.toMatchObject({
+        code: ErrorCodes.PAYMENT_GATEWAY_ERROR,
+        statusCode: 502,
+      });
+      expect(savedPayments).toHaveLength(0);
+    });
 
-      await expect(paymentService.createPayment(paymentData)).rejects.toThrow(
-        ErrorCodes.PAYMENT_GATEWAY_ERROR,
-      );
+    it('rejects unsupported providers', async () => {
+      await expect(
+        paymentService.createPayment({
+          orderId: 'order-123',
+          userId: 'user-123',
+          amount: 1000,
+          provider: 'unknown-provider',
+        }),
+      ).rejects.toThrow(/Unsupported Payment provider/);
     });
   });
 
-  // Add more tests for verifyPayment, refundPayment etc.
+  describe('getPaymentById', () => {
+    it('throws PaymentNotFoundError when missing', async () => {
+      paymentService.paymentModel.findById.mockResolvedValue(null);
+      await expect(paymentService.getPaymentById('pay_missing')).rejects.toMatchObject({
+        code: ErrorCodes.PAYMENT_NOT_FOUND,
+        statusCode: 404,
+      });
+    });
+  });
 });

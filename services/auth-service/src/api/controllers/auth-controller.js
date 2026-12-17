@@ -1,17 +1,16 @@
-import authService from "../../domain/services/auth-service.js";
-import { ResponseHandler, createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import authService from '../../domain/services/auth-service.js';
+import { ResponseHandler, createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "auth-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('auth-service', config.logLevel, config.isProduction);
 
 class AuthController {
   async register(req, res) {
     try {
-      const { email, password, firstName, lastName, phone, role } = req.body;
+      // Never accept a role from the request body: public registration
+      // always creates a customer. Privileged accounts are provisioned
+      // out-of-band / by an existing admin, not via this endpoint.
+      const { email, password, firstName, lastName, phone } = req.body;
 
       const result = await authService.register({
         email,
@@ -19,25 +18,20 @@ class AuthController {
         firstName,
         lastName,
         phone,
-        role,
+        role: 'customer',
       });
 
       logger.info(`User registered: ${email}`);
 
       return ResponseHandler.success(res, result, 201);
     } catch (error) {
-      logger.error("Register controller error:", error);
+      logger.error('Register controller error:', error);
 
-      if (error.message.includes("already exists")) {
-        return ResponseHandler.error(res, "USER_EXISTS", error.message, 409);
+      if (error.message.includes('already exists')) {
+        return ResponseHandler.error(res, 'USER_EXISTS', error.message, 409);
       }
 
-      return ResponseHandler.error(
-        res,
-        "REGISTRATION_FAILED",
-        error.message,
-        400,
-      );
+      return ResponseHandler.error(res, 'REGISTRATION_FAILED', error.message, 400);
     }
   }
 
@@ -52,18 +46,13 @@ class AuthController {
 
       return ResponseHandler.success(res, result);
     } catch (error) {
-      logger.error("Login controller error:", error);
+      logger.error('Login controller error:', error);
 
-      if (error.message.includes("locked")) {
-        return ResponseHandler.error(res, "ACCOUNT_LOCKED", error.message, 423);
+      if (error.message.includes('locked')) {
+        return ResponseHandler.error(res, 'ACCOUNT_LOCKED', error.message, 423);
       }
 
-      return ResponseHandler.error(
-        res,
-        "LOGIN_FAILED",
-        "Invalid credentials",
-        401,
-      );
+      return ResponseHandler.error(res, 'LOGIN_FAILED', 'Invalid credentials', 401);
     }
   }
 
@@ -75,13 +64,8 @@ class AuthController {
 
       return ResponseHandler.success(res, result);
     } catch (error) {
-      logger.error("Refresh token controller error:", error);
-      return ResponseHandler.error(
-        res,
-        "REFRESH_FAILED",
-        "Invalid or expired refresh token",
-        401,
-      );
+      logger.error('Refresh token controller error:', error);
+      return ResponseHandler.error(res, 'REFRESH_FAILED', 'Invalid or expired refresh token', 401);
     }
   }
 
@@ -93,11 +77,11 @@ class AuthController {
       await authService.logout(userId, refreshToken);
 
       return ResponseHandler.success(res, {
-        message: "Logged out successfully",
+        message: 'Logged out successfully',
       });
     } catch (error) {
-      logger.error("Logout controller error:", error);
-      return ResponseHandler.error(res, "LOGOUT_FAILED", error.message, 400);
+      logger.error('Logout controller error:', error);
+      return ResponseHandler.error(res, 'LOGOUT_FAILED', error.message, 400);
     }
   }
 
@@ -108,11 +92,11 @@ class AuthController {
       await authService.logoutAll(userId);
 
       return ResponseHandler.success(res, {
-        message: "Logged out from all devices",
+        message: 'Logged out from all devices',
       });
     } catch (error) {
-      logger.error("Logout all controller error:", error);
-      return ResponseHandler.error(res, "LOGOUT_FAILED", error.message, 400);
+      logger.error('Logout all controller error:', error);
+      return ResponseHandler.error(res, 'LOGOUT_FAILED', error.message, 400);
     }
   }
 
@@ -124,8 +108,8 @@ class AuthController {
 
       return ResponseHandler.success(res, user);
     } catch (error) {
-      logger.error("Get current user error:", error);
-      return ResponseHandler.error(res, "USER_NOT_FOUND", error.message, 404);
+      logger.error('Get current user error:', error);
+      return ResponseHandler.error(res, 'USER_NOT_FOUND', error.message, 404);
     }
   }
 
@@ -138,8 +122,8 @@ class AuthController {
 
       return ResponseHandler.success(res, user);
     } catch (error) {
-      logger.error("Update profile error:", error);
-      return ResponseHandler.error(res, "UPDATE_FAILED", error.message, 400);
+      logger.error('Update profile error:', error);
+      return ResponseHandler.error(res, 'UPDATE_FAILED', error.message, 400);
     }
   }
 
@@ -151,26 +135,16 @@ class AuthController {
       await authService.changePassword(userId, currentPassword, newPassword);
 
       return ResponseHandler.success(res, {
-        message: "Password changed successfully",
+        message: 'Password changed successfully',
       });
     } catch (error) {
-      logger.error("Change password error:", error);
+      logger.error('Change password error:', error);
 
-      if (error.message.includes("incorrect")) {
-        return ResponseHandler.error(
-          res,
-          "INVALID_PASSWORD",
-          error.message,
-          401,
-        );
+      if (error.message.includes('incorrect')) {
+        return ResponseHandler.error(res, 'INVALID_PASSWORD', error.message, 401);
       }
 
-      return ResponseHandler.error(
-        res,
-        "PASSWORD_CHANGE_FAILED",
-        error.message,
-        400,
-      );
+      return ResponseHandler.error(res, 'PASSWORD_CHANGE_FAILED', error.message, 400);
     }
   }
 }

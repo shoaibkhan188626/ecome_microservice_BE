@@ -1,12 +1,8 @@
-import categoryService from "../../domain/services/category-service.js";
-import { ResponseHandler, createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import categoryService from '../../domain/services/category-service.js';
+import { ResponseHandler, createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "catalog-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('catalog-service', config.logLevel, config.isProduction);
 
 class CategoryController {
   async create(req, res) {
@@ -14,11 +10,11 @@ class CategoryController {
       const category = await categoryService.create(req.body);
       return ResponseHandler.success(res, category, 201);
     } catch (error) {
-      logger.error("Create category controller error:", error);
-      if (error.message.includes("Parent")) {
-        return ResponseHandler.error(res, "INVALID_PARENT", error.message, 400);
+      logger.error('Create category controller error:', error);
+      if (error.message.includes('Parent')) {
+        return ResponseHandler.error(res, 'INVALID_PARENT', error.message, 400);
       }
-      return ResponseHandler.error(res, "CREATE_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'CREATE_FAILED', error.message, 400);
     }
   }
 
@@ -27,8 +23,8 @@ class CategoryController {
       const category = await categoryService.getById(req.params.id);
       return ResponseHandler.success(res, category);
     } catch (error) {
-      logger.error("Get category controller error:", error);
-      return ResponseHandler.notFound(res, "Category");
+      logger.error('Get category controller error:', error);
+      return ResponseHandler.notFound(res, 'Category');
     }
   }
 
@@ -37,8 +33,8 @@ class CategoryController {
       const category = await categoryService.getBySlug(req.params.slug);
       return ResponseHandler.success(res, category);
     } catch (error) {
-      logger.error("Get category by slug error:", error);
-      return ResponseHandler.notFound(res, "Category");
+      logger.error('Get category by slug error:', error);
+      return ResponseHandler.notFound(res, 'Category');
     }
   }
 
@@ -47,8 +43,8 @@ class CategoryController {
       const categories = await categoryService.getRoots();
       return ResponseHandler.success(res, categories);
     } catch (error) {
-      logger.error("Get roots controller error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get roots controller error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -57,8 +53,8 @@ class CategoryController {
       const children = await categoryService.getChildren(req.params.id);
       return ResponseHandler.success(res, children);
     } catch (error) {
-      logger.error("Get children controller error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get children controller error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -67,8 +63,8 @@ class CategoryController {
       const tree = await categoryService.getTree();
       return ResponseHandler.success(res, tree);
     } catch (error) {
-      logger.error("Get tree controller error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get tree controller error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -77,8 +73,8 @@ class CategoryController {
       const breadcrumbs = await categoryService.getBreadcrumbs(req.params.id);
       return ResponseHandler.success(res, breadcrumbs);
     } catch (error) {
-      logger.error("Get breadcrumbs error:", error);
-      return ResponseHandler.notFound(res, "Category");
+      logger.error('Get breadcrumbs error:', error);
+      return ResponseHandler.notFound(res, 'Category');
     }
   }
 
@@ -87,11 +83,11 @@ class CategoryController {
       const category = await categoryService.update(req.params.id, req.body);
       return ResponseHandler.success(res, category);
     } catch (error) {
-      logger.error("Update category controller error:", error);
-      if (error.message.includes("descendant")) {
-        return ResponseHandler.error(res, "INVALID_MOVE", error.message, 400);
+      logger.error('Update category controller error:', error);
+      if (error.message.includes('descendant')) {
+        return ResponseHandler.error(res, 'INVALID_MOVE', error.message, 400);
       }
-      return ResponseHandler.error(res, "UPDATE_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'UPDATE_FAILED', error.message, 400);
     }
   }
 
@@ -100,11 +96,11 @@ class CategoryController {
       const result = await categoryService.delete(req.params.id);
       return ResponseHandler.success(res, result);
     } catch (error) {
-      logger.error("Delete category controller error:", error);
-      if (error.message.includes("products")) {
-        return ResponseHandler.error(res, "HAS_PRODUCTS", error.message, 409);
+      logger.error('Delete category controller error:', error);
+      if (error.message.includes('products')) {
+        return ResponseHandler.error(res, 'HAS_PRODUCTS', error.message, 409);
       }
-      return ResponseHandler.error(res, "DELETE_FAILED", error.message, 400);
+      return ResponseHandler.error(res, 'DELETE_FAILED', error.message, 400);
     }
   }
 
@@ -113,8 +109,8 @@ class CategoryController {
       const options = {
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
-        sort: req.query.sort || "name",
-        order: req.query.order || "asc",
+        sort: req.query.sort || 'name',
+        order: req.query.order || 'asc',
         level: req.query.level ? parseInt(req.query.level) : null,
         parent: req.query.parent || null,
       };
@@ -128,8 +124,8 @@ class CategoryController {
         result.pagination.total,
       );
     } catch (error) {
-      logger.error("Get all categories error:", error);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Get all categories error:', error);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 }

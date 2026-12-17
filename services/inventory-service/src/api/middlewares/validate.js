@@ -1,15 +1,15 @@
-import { ResponseHandler, validators } from "@ecommerce/common";
+import { ResponseHandler } from '@ecommerce/common';
 
 export const validateInventory = (req, res, next) => {
   const { productId, sku } = req.body;
   const errors = [];
 
   if (!productId) {
-    errors.push({ field: "productId", message: "Product ID is required" });
+    errors.push({ field: 'productId', message: 'Product ID is required' });
   }
 
   if (!sku || sku.trim().length === 0) {
-    errors.push({ field: "sku", message: "SKU is required" });
+    errors.push({ field: 'sku', message: 'SKU is required' });
   }
 
   if (errors.length > 0) {
@@ -24,20 +24,20 @@ export const validateReservation = (req, res, next) => {
   const errors = [];
 
   if (!sku || sku.trim().length === 0) {
-    errors.push({ field: "sku", message: "SKU is required" });
+    errors.push({ field: 'sku', message: 'SKU is required' });
   }
 
   if (!quantity || quantity <= 0) {
     errors.push({
-      field: "quantity",
-      message: "Quantity must be greater than 0",
+      field: 'quantity',
+      message: 'Quantity must be greater than 0',
     });
   }
 
   if (!reservationId || reservationId.trim().length === 0) {
     errors.push({
-      field: "reservationId",
-      message: "Reservation ID is required",
+      field: 'reservationId',
+      message: 'Reservation ID is required',
     });
   }
 
@@ -53,15 +53,15 @@ export const validateAdjustment = (req, res, next) => {
   const errors = [];
 
   if (!sku || sku.trim().length === 0) {
-    errors.push({ field: "sku", message: "SKU is required" });
+    errors.push({ field: 'sku', message: 'SKU is required' });
   }
 
   if (quantity === undefined || quantity === null) {
-    errors.push({ field: "quantity", message: "Quantity is required" });
+    errors.push({ field: 'quantity', message: 'Quantity is required' });
   }
 
   if (!reason || reason.trim().length === 0) {
-    errors.push({ field: "reason", message: "Reason is required" });
+    errors.push({ field: 'reason', message: 'Reason is required' });
   }
 
   if (errors.length > 0) {

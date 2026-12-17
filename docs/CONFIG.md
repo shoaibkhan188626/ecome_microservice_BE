@@ -14,22 +14,28 @@
 - API Gateway:
   - `PORT`, `REDIS_URL`, `RABBITMQ_URL`, downstream service URLs
 - Catalog Service:
-  - `PORT`, `MONGODB_URI`, `REDIS_URL`
+  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `SERVICE_API_KEY`
 - Inventory Service:
-  - `PORT`, `MONGODB_URI`, `REDIS_URL`
+  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `SERVICE_API_KEY`
 - Cart Service:
-  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `CATALOG_SERVICE_URL`, `INVENTORY_SERVICE_URL`
+  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `SERVICE_API_KEY`, `CATALOG_SERVICE_URL`, `INVENTORY_SERVICE_URL`
 - Order Service:
-  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, downstream service URLs
+  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `SERVICE_API_KEY`, downstream service URLs (incl. `PAYMENT_SERVICE_URL`)
 - Payment Service:
-  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `RABBITMQ_URL`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, optional `STRIPE_*`
+  - `PORT`, `MONGODB_URI`, `REDIS_URL`, `RABBITMQ_URL`, `JWT_SECRET`, `SERVICE_API_KEY`, `RAZORPAY_*`, optional `STRIPE_*`, `PAYMENT_MOCK_MODE` (explicit opt-in, ignored in production)
 - Notification Service:
-  - `PORT`, `MONGODB_URI`, `RABBITMQ_URL`, `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL`
+  - `PORT`, `MONGODB_URI`, `RABBITMQ_URL`, `JWT_SECRET`, `SMTP_*`, `EMAIL_FROM`, `ADMIN_EMAIL`
+- All services: `ALLOWED_ORIGINS` (comma-separated CORS allowlist; unset fails closed in production)
 
 ## Secrets
 
 - Use environment variables; do not commit secrets
 - In production, use a secrets manager (e.g., Vault, AWS Secrets Manager); `docker-compose.prod.yml` aborts if a required secret is unset
+- No fallback secrets in code: protected routes fail closed when
+  `JWT_SECRET`/`SERVICE_API_KEY` are missing (dummy values only under
+  `NODE_ENV=test`). Internal calls send `X-Service-Api-Key`; the gateway
+  strips that header from public traffic.
+- In production, use a secrets manager (e.g., Vault, AWS Secrets Manager)
 
 ## Logging
 

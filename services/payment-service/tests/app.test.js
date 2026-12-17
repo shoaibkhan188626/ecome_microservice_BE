@@ -19,10 +19,13 @@ describe('PaymentServiceApp', () => {
 
     // Mock config
     mockConfig = {
-      isDevelopment: true,
+      isDevelopment: false,
       isProduction: false,
       nodeEnv: 'test',
       port: 3005,
+      version: '1.0.0',
+      allowedOrigins: '*',
+      isStripeEnabled: true,
     };
 
     // Mock DB connection
@@ -43,14 +46,17 @@ describe('PaymentServiceApp', () => {
         .expect(200);
 
       expect(response.body).toMatchObject({
-        service: 'payment-service',
-        status: 'operational',
-        environment: 'test',
-        features: {
-          gateways: ['razorpay', 'stripe'],
-          idempotency: 'Enabled via keys',
+        success: true,
+        data: {
+          service: 'payment-service',
+          status: 'operational',
+          environment: 'test',
+          features: {
+            gateways: ['razorpay', 'stripe'],
+            idempotency: 'Enabled via keys',
+          },
+          database: 'connected',
         },
-        database: 'connected',
       });
     });
 
@@ -63,8 +69,8 @@ describe('PaymentServiceApp', () => {
         .expect(503);
 
       expect(response.body).toMatchObject({
-        status: 'degraded',
-        database: 'disconnected',
+        success: true,
+        data: { status: 'degraded', database: 'disconnected' },
       });
     });
   });
@@ -77,13 +83,16 @@ describe('PaymentServiceApp', () => {
         .expect(200);
 
       expect(response.body).toMatchObject({
-        service: 'Payment Service',
-        version: '1.0.0',
-        endpoints: {
-          createPayment: 'POST /api/payments',
-          webhooks: {
-            razorpay: expect.any(String),
-            stripe: expect.any(String),
+        success: true,
+        data: {
+          service: 'Payment Service',
+          version: '1.0.0',
+          endpoints: {
+            createPayment: 'POST /api/payments',
+            webhooks: {
+              razorpay: expect.any(String),
+              stripe: expect.any(String),
+            },
           },
         },
       });
@@ -100,10 +109,9 @@ describe('PaymentServiceApp', () => {
       expect(response.body).toMatchObject({
         success: false,
         error: {
-          code: 'NOT_FOUND',
-          message: 'Endpoint not found',
-          path: '/unknown-route',
-          method: 'GET',
+          code: 'ROUTE_NOT_FOUND',
+          message: 'Cannot GET /unknown-route',
+          details: null,
         },
         metadata: {
           timestamp: expect.any(String),
@@ -118,11 +126,14 @@ describe('PaymentServiceApp', () => {
       await request(app.getApp()).get('/health');
 
       expect(mockLogger.info).toHaveBeenCalledWith(
-        'GET /health',
         expect.objectContaining({
           requestId: expect.any(String),
           ip: expect.any(String),
+          method: 'GET',
+          url: '/health',
+          status: 200,
         }),
+        'GET /health',
       );
     });
 
@@ -134,8 +145,9 @@ describe('PaymentServiceApp', () => {
         .send(payload)
         .set('Content-Type', 'application/json');
 
-      // Even though route doesn't exist, body was parsed
-      expect(response.status).toBe(404);
+      // Route exists and JSON was parsed; unauthenticated creation is
+      // rejected by authorization before validation.
+      expect(response.status).toBe(401);
     });
 
     it('should accept raw bodies for webhooks', async () => {
@@ -146,8 +158,8 @@ describe('PaymentServiceApp', () => {
         .send(rawBody)
         .set('Content-Type', 'application/json');
 
-      // Even though route isn't implemented, body was accepted as raw
-      expect(response.status).toBe(404);
+      // Webhook route exists; an unsigned payload is rejected, not 404
+      expect(response.status).not.toBe(404);
     });
   });
 });

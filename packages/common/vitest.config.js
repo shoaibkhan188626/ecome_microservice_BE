@@ -1,14 +1,17 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    environment: "node",
+    environment: 'node',
     globals: true,
-    include: ["tests/**/*.test.js"],
+    // Heavy workspace imports under parallel turbo runs need headroom.
+    testTimeout: 60000,
+    hookTimeout: 60000,
+    include: ['tests/**/*.test.js'],
     coverage: {
-      provider: "v8",
-      reporter: ["text", "json", "html"],
-      exclude: ["node_modules/", "**/*.test.js"],
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      exclude: ['node_modules/', '**/*.test.js'],
     },
   },
 });

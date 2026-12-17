@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "dev": {
@@ -13,13 +13,11 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "outputs": ["coverage/**"],
-      "cache": true
+      "cache": false
     },
     "test:unit": {
       "dependsOn": ["^build"],
-      "outputs": ["coverage/**"],
-      "cache": true
+      "cache": false
     },
     "test:integration": {
       "dependsOn": ["^build"],
@@ -27,7 +25,7 @@
     },
     "lint": {
       "outputs": [],
-      "cache": true
+      "cache": false
     },
     "lint:fix": {
       "outputs": [],

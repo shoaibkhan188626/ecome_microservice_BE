@@ -5,8 +5,8 @@
 // Generate JWT tokens for testing protected routes
 // ═══════════════════════════════════════════════════
 
-const TEST_ACCESS_SECRET = 'test-access-secret-key-for-testing-only-32chars';
-const TEST_REFRESH_SECRET = 'test-refresh-secret-key-for-testing-only-32chars';
+const TEST_ACCESS_SECRET = 'test-only-access-secret-not-for-production';
+const TEST_REFRESH_SECRET = 'test-only-refresh-secret-not-for-production';
 
 export function generateTestAccessToken(payload = {}, options = {}) {
   const defaultPayload = {

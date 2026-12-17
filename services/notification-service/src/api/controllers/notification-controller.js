@@ -1,12 +1,8 @@
-import notificationService from "../../domain/services/notification-service.js";
-import { ResponseHandler, createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import notificationService from '../../domain/services/notification-service.js';
+import { ResponseHandler, createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "notification-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('notification-service', config.logLevel, config.isProduction);
 
 class NotificationController {
   /**
@@ -18,8 +14,8 @@ class NotificationController {
       const notification = await notificationService.sendNotification(req.body);
       return ResponseHandler.success(res, notification, 201);
     } catch (error) {
-      logger.error("Manual notification failed:", error.message);
-      return ResponseHandler.error(res, "SEND_FAILED", error.message, 400);
+      logger.error('Manual notification failed:', error.message);
+      return ResponseHandler.error(res, 'SEND_FAILED', error.message, 400);
     }
   }
 
@@ -31,22 +27,14 @@ class NotificationController {
     try {
       const userId = req.user?.id; // Assumes auth middleware is used
       if (!userId) {
-        return ResponseHandler.error(
-          res,
-          "UNAUTHORIZED",
-          "Authentication required",
-          401,
-        );
+        return ResponseHandler.error(res, 'UNAUTHORIZED', 'Authentication required', 401);
       }
 
-      const notifications = await notificationService.getUserNotifications(
-        userId,
-        req.query,
-      );
+      const notifications = await notificationService.getUserNotifications(userId, req.query);
       return ResponseHandler.success(res, notifications);
     } catch (error) {
-      logger.error("Fetch notifications failed:", error.message);
-      return ResponseHandler.error(res, "FETCH_FAILED", error.message, 500);
+      logger.error('Fetch notifications failed:', error.message);
+      return ResponseHandler.error(res, 'FETCH_FAILED', error.message, 500);
     }
   }
 
@@ -58,22 +46,14 @@ class NotificationController {
     try {
       const userId = req.user?.id;
       if (!userId) {
-        return ResponseHandler.error(
-          res,
-          "UNAUTHORIZED",
-          "Authentication required",
-          401,
-        );
+        return ResponseHandler.error(res, 'UNAUTHORIZED', 'Authentication required', 401);
       }
 
-      const notification = await notificationService.markAsRead(
-        req.params.id,
-        userId,
-      );
+      const notification = await notificationService.markAsRead(req.params.id, userId);
       return ResponseHandler.success(res, notification);
     } catch (error) {
-      logger.error("Mark as read failed:", error.message);
-      return ResponseHandler.error(res, "UPDATE_FAILED", error.message, 500);
+      logger.error('Mark as read failed:', error.message);
+      return ResponseHandler.error(res, 'UPDATE_FAILED', error.message, 500);
     }
   }
 
@@ -86,10 +66,10 @@ class NotificationController {
       // Run in background
       notificationService.retryFailedNotifications();
       return ResponseHandler.success(res, {
-        message: "Retry process initiated",
+        message: 'Retry process initiated',
       });
     } catch (error) {
-      return ResponseHandler.error(res, "RETRY_ERROR", error.message, 500);
+      return ResponseHandler.error(res, 'RETRY_ERROR', error.message, 500);
     }
   }
 }

@@ -10,7 +10,7 @@ export function createSendEmailEvent(emailData, metadata = {}) {
       template: emailData.template,
       templateData: emailData.templateData || {},
     },
-    { source: metadata.source || 'unknown', ...metadata }
+    { source: metadata.source || 'unknown', ...metadata },
   );
 }
 
@@ -23,6 +23,6 @@ export function createSendSmsEvent(smsData, metadata = {}) {
       template: smsData.template,
       templateData: smsData.templateData || {},
     },
-    { source: metadata.source || 'unknown', ...metadata }
+    { source: metadata.source || 'unknown', ...metadata },
   );
 }

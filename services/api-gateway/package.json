@@ -7,9 +7,11 @@
   "scripts": {
     "dev": "nodemon index.js",
     "start": "node index.js",
-    "test": "npx vitest run",
-    "test:watch": "npx vitest",
-    "lint": "eslint src/**/*.js"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint index.js \"src/**/*.js\"",
+    "lint:fix": "eslint index.js \"src/**/*.js\" --fix",
+    "test:unit": "vitest run"
   },
   "keywords": [
     "microservices",

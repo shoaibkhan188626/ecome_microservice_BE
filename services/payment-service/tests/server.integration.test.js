@@ -4,40 +4,57 @@ import { PaymentServer } from '../src/server.js';
 
 describe('PaymentServer Integration', () => {
   let server;
-  const TEST_PORT = 3999;
+  let baseUrl;
 
   beforeAll(async () => {
-    // Mock config for testing
-    vi.mock('../src/config/index.js', () => ({
-      default: {
-        port: TEST_PORT,
+    // Injected fakes: no real MongoDB/RabbitMQ, ephemeral port.
+    server = new PaymentServer({
+      config: {
+        port: 0,
         nodeEnv: 'test',
+        version: '1.0.0',
         mongoUri: 'mongodb://localhost:27017/payment_test',
         rabbitmqUrl: 'amqp://localhost:5672',
-        logLevel: 'silent',
+        logLevel: 'error',
         isProduction: false,
+        isDevelopment: false,
+        allowedOrigins: '*',
+        isStripeEnabled: false,
       },
-    }));
-
-    server = new PaymentServer();
-    await server.start();
+      logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+      dbConnection: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        disconnect: vi.fn().mockResolvedValue(undefined),
+        isConnected: () => true,
+      },
+      outboxPublisher: {
+        start: vi.fn().mockResolvedValue(undefined),
+        stop: vi.fn().mockResolvedValue(undefined),
+      },
+    });
+    const httpServer = await server.start();
+    baseUrl = `http://127.0.0.1:${httpServer.address().port}`;
   });
 
   afterAll(async () => {
     await server.stop();
   });
 
-  it('should start and respond to health checks', async () => {
-    const response = await request(`http://localhost:${TEST_PORT}`).get('/health').expect(200);
+  it('starts and responds to health checks', async () => {
+    const response = await request(baseUrl).get('/health').expect(200);
 
     expect(response.body).toMatchObject({
-      service: 'payment-service',
-      status: 'operational',
+      success: true,
+      data: {
+        service: 'payment-service',
+        status: 'operational',
+        database: 'connected',
+      },
     });
   });
 
-  it('should handle graceful shutdown', async () => {
-    const stopPromise = server.stop();
-    await expect(stopPromise).resolves.not.toThrow();
+  it('shuts down gracefully and idempotently', async () => {
+    await expect(server.stop()).resolves.not.toThrow();
+    await expect(server.stop()).resolves.not.toThrow();
   });
 });

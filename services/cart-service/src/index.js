@@ -1,8 +1,8 @@
-import express from "express";
-import helmet from "helmet";
-import cors from "cors";
-import cookieParser from "cookie-parser";
-import config from "./config/index.js";
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import config from './config/index.js';
 import {
   createLogger,
   requestIdMiddleware,
@@ -10,20 +10,14 @@ import {
   initTracing,
   shutdownTracing,
   initBusinessMetrics,
-} from "@ecommerce/common";
-import healthRoutes, {
-  dbConnection,
-  redisClient,
-} from "./api/routes/health-routes.js";
-import createCartRoutes from "./api/routes/cart-routes.js";
-import CartService from "./domain/services/cart-service.js";
-import CartController from "./api/controllers/cart-controller.js";
+  resolveCorsOptions,
+} from '@ecommerce/common';
+import healthRoutes, { dbConnection, redisClient } from './api/routes/health-routes.js';
+import createCartRoutes from './api/routes/cart-routes.js';
+import CartService from './domain/services/cart-service.js';
+import CartController from './api/controllers/cart-controller.js';
 
-const logger = createLogger(
-  "cart-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('cart-service', config.logLevel, config.isProduction);
 
 class CartServiceApp {
   constructor() {
@@ -38,17 +32,10 @@ class CartServiceApp {
 
   setupMiddlewares() {
     this.app.use(helmet());
-    this.app.use(
-      cors({
-        origin: config.isDevelopment
-          ? "*"
-          : process.env.ALLOWED_ORIGINS?.split(","),
-        credentials: true,
-      }),
-    );
+    this.app.use(cors(resolveCorsOptions()));
 
-    this.app.use(express.json({ limit: "10mb" }));
-    this.app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+    this.app.use(express.json({ limit: '10mb' }));
+    this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
     this.app.use(cookieParser());
     this.app.use(requestIdMiddleware);
 
@@ -62,27 +49,27 @@ class CartServiceApp {
   }
 
   setupRoutes() {
-    this.app.use("/", healthRoutes);
+    this.app.use('/', healthRoutes);
 
-    this.app.get("/", (req, res) => {
+    this.app.get('/', (req, res) => {
       res.json({
-        service: "Cart Service",
-        version: "1.0.0",
-        status: "operational",
+        service: 'Cart Service',
+        version: '1.0.0',
+        status: 'operational',
         features: {
-          observability: "OpenTelemetry + Prometheus", // ADDED
+          observability: 'OpenTelemetry + Prometheus', // ADDED
         },
         endpoints: {
-          health: "/health",
-          cart: "GET /cart",
-          addItem: "POST /cart/items",
-          updateItem: "PUT /cart/items/:productId",
-          removeItem: "DELETE /cart/items/:productId",
-          clearCart: "DELETE /cart",
-          mergeCart: "POST /cart/merge",
-          validateCart: "POST /cart/validate",
-          itemCount: "GET /cart/count",
-          metrics: "GET /metrics", // ADDED
+          health: '/health',
+          cart: 'GET /cart',
+          addItem: 'POST /cart/items',
+          updateItem: 'PUT /cart/items/:productId',
+          removeItem: 'DELETE /cart/items/:productId',
+          clearCart: 'DELETE /cart',
+          mergeCart: 'POST /cart/merge',
+          validateCart: 'POST /cart/validate',
+          itemCount: 'GET /cart/count',
+          metrics: 'GET /metrics', // ADDED
         },
       });
     });
@@ -92,14 +79,15 @@ class CartServiceApp {
     this.cartController = new CartController(this.cartService);
 
     const cartRoutes = createCartRoutes(this.cartController);
-    this.app.use("/cart", cartRoutes);
+    this.app.use('/cart', cartRoutes);
+    this.app.use('/api/cart', cartRoutes);
 
     this.app.use((req, res) => {
       res.status(404).json({
         success: false,
         error: {
-          code: "NOT_FOUND",
-          message: "Endpoint not found",
+          code: 'NOT_FOUND',
+          message: 'Endpoint not found',
         },
         metadata: {
           timestamp: new Date().toISOString(),
@@ -117,7 +105,7 @@ class CartServiceApp {
     try {
       // ADDED: Initialize OpenTelemetry FIRST (before DB connections)
       const metricsPort = parseInt(config.port) + 1000; // 3004 -> 4004
-      initTracing("cart-service", metricsPort);
+      initTracing('cart-service', metricsPort);
       initBusinessMetrics();
 
       await dbConnection.connect(config.mongoUri);
@@ -126,36 +114,34 @@ class CartServiceApp {
       // ADDED: Store server instance
       this.server = this.app.listen(config.port, () => {
         logger.info(`✅ Cart Service running on port ${config.port}`);
-        logger.info(
-          `📊 Metrics available at http://localhost:${metricsPort}/metrics`,
-        );
+        logger.info(`📊 Metrics available at http://localhost:${metricsPort}/metrics`);
         logger.info(`🔧 Environment: ${config.nodeEnv}`);
         logger.info(`🆔 Process ID: ${process.pid}`);
       });
     } catch (error) {
-      logger.error("Failed to start server:", error);
+      logger.error('Failed to start server:', error);
       process.exit(1);
     }
   }
 
   // ADDED: Graceful shutdown method
   async stop() {
-    logger.info("🛑 Stopping Cart Service...");
+    logger.info('🛑 Stopping Cart Service...');
     try {
       await shutdownTracing(); // ADDED: Shutdown OpenTelemetry
 
       if (this.server) {
         await new Promise((resolve) => this.server.close(resolve));
-        logger.info("HTTP server closed");
+        logger.info('HTTP server closed');
       }
 
       await redisClient.disconnect();
-      logger.info("Redis disconnected");
+      logger.info('Redis disconnected');
 
       await dbConnection.disconnect();
-      logger.info("Database disconnected");
+      logger.info('Database disconnected');
     } catch (e) {
-      logger.error("Error during shutdown:", e);
+      logger.error('Error during shutdown:', e);
     }
     process.exit(0);
   }
@@ -165,15 +151,15 @@ const cartService = new CartServiceApp();
 cartService.start();
 
 // UPDATED: Use stop() method for graceful shutdown
-process.on("SIGTERM", () => cartService.stop());
-process.on("SIGINT", () => cartService.stop()); // ADDED: Handle Ctrl+C
+process.on('SIGTERM', () => cartService.stop());
+process.on('SIGINT', () => cartService.stop()); // ADDED: Handle Ctrl+C
 
-process.on("uncaughtException", (err) => {
-  logger.error("Uncaught Exception:", err);
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught Exception:', err);
   cartService.stop(); // UPDATED: Call stop() instead of immediate exit
 });
 
-process.on("unhandledRejection", (reason, promise) => {
-  logger.error("Unhandled Rejection at:", promise, "reason:", reason);
+process.on('unhandledRejection', (reason, promise) => {
+  logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
   cartService.stop(); // UPDATED: Call stop() instead of immediate exit
 });

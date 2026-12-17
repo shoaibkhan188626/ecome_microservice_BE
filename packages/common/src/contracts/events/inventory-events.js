@@ -14,7 +14,7 @@ export function createStockReservedEvent(reservation, metadata = {}) {
       })),
       expiresAt: reservation.expiresAt,
     },
-    { source: 'inventory-service', ...metadata }
+    { source: 'inventory-service', ...metadata },
   );
 }
 
@@ -31,7 +31,7 @@ export function createStockReleasedEvent(reservation, metadata = {}) {
       })),
       reason: reservation.releaseReason || 'manual',
     },
-    { source: 'inventory-service', ...metadata }
+    { source: 'inventory-service', ...metadata },
   );
 }
 
@@ -45,7 +45,7 @@ export function createStockDeductedEvent(items, metadata = {}) {
         quantity: item.quantity,
       })),
     },
-    { source: 'inventory-service', ...metadata }
+    { source: 'inventory-service', ...metadata },
   );
 }
 
@@ -58,6 +58,6 @@ export function createStockLowEvent(product, currentStock, threshold, metadata =
       currentStock,
       threshold,
     },
-    { source: 'inventory-service', ...metadata }
+    { source: 'inventory-service', ...metadata },
   );
 }

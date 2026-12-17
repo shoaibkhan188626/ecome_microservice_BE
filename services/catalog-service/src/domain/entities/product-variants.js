@@ -1,4 +1,4 @@
-import mongoose, { trusted } from "mongoose";
+import mongoose from 'mongoose';
 
 /**
  * product variant model
@@ -17,15 +17,15 @@ const variantSchema = new mongoose.Schema(
     //parent product reference
     product: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Product",
-      required: [true, "Product reference is required"],
+      ref: 'Product',
+      required: [true, 'Product reference is required'],
       index: true,
     },
 
     //variant sku (unique)
     sku: {
       type: String,
-      required: [true, "Variant is required"],
+      required: [true, 'Variant is required'],
       unique: true,
       uppercase: true,
       index: true,
@@ -34,17 +34,17 @@ const variantSchema = new mongoose.Schema(
     //variant specific pricing
     price: {
       type: Number,
-      required: [true, "Variant price is required"],
-      min: [0, "Price cannot be negative"],
+      required: [true, 'Variant price is required'],
+      min: [0, 'Price cannot be negative'],
     },
 
     salePrice: {
       type: Number,
-      min: [0, "Sale price can not be negative"],
+      min: [0, 'Sale price can not be negative'],
     },
     costPrice: {
       type: Number,
-      min: [0, "Cost price cannot be negative"],
+      min: [0, 'Cost price cannot be negative'],
     },
 
     //variant attributes like color and storage for phone
@@ -78,7 +78,7 @@ const variantSchema = new mongoose.Schema(
       value: Number,
       unit: {
         type: String,
-        enum: ["kg", "g", "lb", "oz"],
+        enum: ['kg', 'g', 'lb', 'oz'],
       },
     },
 
@@ -88,7 +88,7 @@ const variantSchema = new mongoose.Schema(
       height: Number,
       unit: {
         type: String,
-        enum: ["cm", "m", "inch", "ft"],
+        enum: ['cm', 'm', 'inch', 'ft'],
       },
     },
 
@@ -128,20 +128,20 @@ variantSchema.index({ product: 1, isActive: 1 });
 variantSchema.index({ product: 1, isDefault: 1 });
 
 /**virtual : check if variant is on sale */
-variantSchema.virtual("isOnsale").get(function () {
+variantSchema.virtual('isOnsale').get(function () {
   return this.salePrice && this.salePrice < this.price;
 });
 
 /**virtual for effective price */
-variantSchema.virtual("effectivePrice").get(function () {
+variantSchema.virtual('effectivePrice').get(function () {
   return this.isOnSale ? this.salePrice : this.price;
 });
 
 /**virtual for stock status */
-variantSchema.virtual("stockStatus").get(function () {
-  if (this.stockQuantity === 0) return "out_of_stock";
-  if (this.stockQuantity <= 10) return "low_stock";
-  return "in_stock";
+variantSchema.virtual('stockStatus').get(function () {
+  if (this.stockQuantity === 0) return 'out_of_stock';
+  if (this.stockQuantity <= 10) return 'low_stock';
+  return 'in_stock';
 });
 
 /**
@@ -160,5 +160,5 @@ variantSchema.static.findDefault = function (productId) {
   return this.findOne({ product: productId, isDefault: true, isActive: true });
 };
 
-const ProductVariant = mongoose.model("ProductVariant", variantSchema);
+const ProductVariant = mongoose.model('ProductVariant', variantSchema);
 export default ProductVariant;

@@ -1,14 +1,10 @@
-import Razorpay from "razorpay";
-import crypto from "crypto";
-import { BasePaymentGateway } from "./base-gateway.js";
-import config from "../../../config/index.js";
-import { createLogger } from "@ecommerce/common";
+import Razorpay from 'razorpay';
+import crypto from 'crypto';
+import { BasePaymentGateway } from './base-gateway.js';
+import config from '../../../config/index.js';
+import { createLogger } from '@ecommerce/common';
 
-const logger = createLogger(
-  "payment-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('payment-service', config.logLevel, config.isProduction);
 
 /**
  * Razorpay Gateway
@@ -17,10 +13,11 @@ const logger = createLogger(
 
 export class RazorpayGateway extends BasePaymentGateway {
   constructor() {
-    super("razorpay");
+    super('razorpay');
 
+    this.webhookSecret = config.razorPay?.webhookSecret;
     if (!config.razorPay?.keyId || !config.razorPay?.keySecret) {
-      logger.warn("Razorpay not configured, running in mock mode");
+      logger.warn('Razorpay API credentials not configured');
       this.client = null;
       return;
     }
@@ -29,32 +26,34 @@ export class RazorpayGateway extends BasePaymentGateway {
       key_id: config.razorPay.keyId,
       key_secret: config.razorPay.keySecret,
     });
-    this.webhookSecret = config.razorPay.webhookSecret;
+  }
+
+  assertMockAllowed() {
+    if (!config.allowMockPayments) {
+      throw new Error(
+        'Razorpay is not configured (mock mode requires PAYMENT_MOCK_MODE=true outside production)',
+      );
+    }
   }
 
   /**
    * Create Razorpay order (payment intent equivalent)
    */
-  async createPaymentIntent({
-    amount,
-    currency,
-    orderId,
-    userId,
-    metadata = {},
-  }) {
+  async createPaymentIntent({ amount, currency, orderId, userId, metadata = {} }) {
     if (!this.client) {
+      this.assertMockAllowed();
       // Mock mode
       const mockOrderId = `order_${Date.now()}`;
       logger.info(`(MOCK) Razorpay order created: ${mockOrderId}`);
 
       return {
-        provider: "razorpay",
+        provider: 'razorpay',
         providerOrderId: mockOrderId,
         providerPaymentId: null,
         amount,
         currency,
         clientData: {
-          keyId: config.razorPay?.keyId || "mock_key",
+          keyId: config.razorPay?.keyId || 'mock_key',
           orderId: mockOrderId,
           amount: amount * 100,
           currency: currency || config.defaultCurrency,
@@ -78,7 +77,7 @@ export class RazorpayGateway extends BasePaymentGateway {
     logger.info(`Razorpay order created: ${order.id} for OrderID: ${orderId}`);
 
     return {
-      provider: "razorpay",
+      provider: 'razorpay',
       providerOrderId: order.id,
       providerPaymentId: null,
       amount: order.amount / 100,
@@ -98,7 +97,8 @@ export class RazorpayGateway extends BasePaymentGateway {
    */
   async getPaymentStatus(providerPaymentId) {
     if (!this.client) {
-      return { status: "succeeded", amount: 0, captured: true, mock: true };
+      this.assertMockAllowed();
+      return { status: 'succeeded', amount: 0, captured: true, mock: true };
     }
 
     try {
@@ -121,21 +121,19 @@ export class RazorpayGateway extends BasePaymentGateway {
    */
   async capturePayment({ providerPaymentId, amount }) {
     if (!this.client) {
+      this.assertMockAllowed();
       logger.info(`(MOCK) Capture payment: ${providerPaymentId}`);
-      return { id: providerPaymentId, status: "captured", amount, mock: true };
+      return { id: providerPaymentId, status: 'captured', amount, mock: true };
     }
 
     try {
       const captureAmount = amount ? Math.round(amount * 100) : undefined;
 
-      const payment = await this.client.payments.capture(
-        providerPaymentId,
-        captureAmount,
-      );
+      const payment = await this.client.payments.capture(providerPaymentId, captureAmount);
 
       return {
         id: payment.id,
-        status: "captured",
+        status: 'captured',
         amount: payment.amount / 100,
         raw: payment,
       };
@@ -149,17 +147,18 @@ export class RazorpayGateway extends BasePaymentGateway {
    */
   async refundPayment({ providerPaymentId, amount, reason }) {
     if (!this.client) {
+      this.assertMockAllowed();
       logger.info(`(MOCK) Refund processed for payment: ${providerPaymentId}`);
       return {
         id: `refund_${Date.now()}`,
-        status: "processed",
+        status: 'processed',
         amount: amount || 0,
         mock: true,
       };
     }
 
     if (!providerPaymentId) {
-      throw new Error("providerPaymentId required for refund");
+      throw new Error('providerPaymentId required for refund');
     }
 
     const options = {};
@@ -170,14 +169,9 @@ export class RazorpayGateway extends BasePaymentGateway {
       options.notes = { reason };
     }
 
-    const refund = await this.client.payments.refund(
-      providerPaymentId,
-      options,
-    );
+    const refund = await this.client.payments.refund(providerPaymentId, options);
 
-    logger.info(
-      `Razorpay refund created: ${refund.id} for payment: ${providerPaymentId}`,
-    );
+    logger.info(`Razorpay refund created: ${refund.id} for payment: ${providerPaymentId}`);
 
     return {
       id: refund.id,
@@ -191,23 +185,18 @@ export class RazorpayGateway extends BasePaymentGateway {
    * Handle Razorpay webhook
    */
   async handleWebhook(rawBody, headers) {
-    const signature = headers["x-razorpay-signature"];
+    const signature = headers['x-razorpay-signature'];
 
     if (!this.webhookSecret) {
-      throw new Error("Razorpay webhook secret not configured");
+      throw new Error('Razorpay webhook secret not configured');
     }
 
-    // Verify signature
-    const expectedSignature = crypto
-      .createHmac("sha256", this.webhookSecret)
-      .update(rawBody)
-      .digest("hex");
-
-    if (expectedSignature !== signature) {
-      throw new Error("Invalid Razorpay webhook signature");
+    // Verify signature (constant-time)
+    if (!signature || !this.verifySignature(rawBody, signature)) {
+      throw new Error('Invalid Razorpay webhook signature');
     }
 
-    const payload = JSON.parse(rawBody.toString("utf8"));
+    const payload = JSON.parse(rawBody.toString('utf8'));
     const eventType = payload.event;
 
     // Extract entity based on event type
@@ -226,25 +215,25 @@ export class RazorpayGateway extends BasePaymentGateway {
     const currency = entity.currency || config.defaultCurrency;
 
     // Map Razorpay status to our status
-    let status = "pending";
+    let status = 'pending';
     switch (eventType) {
-      case "payment.captured":
-      case "order.paid":
-        status = "succeeded";
+      case 'payment.captured':
+      case 'order.paid':
+        status = 'succeeded';
         break;
-      case "payment.failed":
-        status = "failed";
+      case 'payment.failed':
+        status = 'failed';
         break;
-      case "refund.processed":
-        status = "refunded";
+      case 'refund.processed':
+        status = 'refunded';
         break;
       default:
-        status = "pending";
+        status = 'pending';
     }
 
     return {
       eventType,
-      provider: "razorpay",
+      provider: 'razorpay',
       providerPaymentId,
       providerOrderId,
       status,
@@ -258,15 +247,14 @@ export class RazorpayGateway extends BasePaymentGateway {
    * Verify webhook signature (public method)
    */
   verifySignature(rawBody, signature, secret) {
-    const expectedSignature = crypto
-      .createHmac("sha256", secret || this.webhookSecret)
-      .update(rawBody)
-      .digest("hex");
-
-    return crypto.timingSafeEqual(
-      Buffer.from(expectedSignature),
-      Buffer.from(signature),
-    );
+    const key = secret || this.webhookSecret;
+    if (!key || !rawBody || typeof signature !== 'string' || !signature) {
+      return false;
+    }
+    const expectedSignature = crypto.createHmac('sha256', key).update(rawBody).digest('hex');
+    const expected = Buffer.from(expectedSignature);
+    const presented = Buffer.from(signature);
+    return expected.length === presented.length && crypto.timingSafeEqual(expected, presented);
   }
 
   /**
@@ -274,11 +262,11 @@ export class RazorpayGateway extends BasePaymentGateway {
    */
   mapStatus(razorpayStatus) {
     const statusMap = {
-      created: "created",
-      authorized: "authorized",
-      captured: "succeeded",
-      refunded: "refunded",
-      failed: "failed",
+      created: 'created',
+      authorized: 'authorized',
+      captured: 'succeeded',
+      refunded: 'refunded',
+      failed: 'failed',
     };
     return statusMap[razorpayStatus] || razorpayStatus;
   }

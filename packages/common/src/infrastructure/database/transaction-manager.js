@@ -1,5 +1,5 @@
-import mongoose from "mongoose";
-import OutboxEvent from "./outbox-events.js";
+import mongoose from 'mongoose';
+import OutboxEvent from './outbox-events.js';
 
 export class TransactionManager {
   constructor(connection) {
@@ -34,8 +34,7 @@ export class TransactionManager {
       const result = await operations(session);
 
       // Create outbox event in same transaction
-      const eventId =
-        eventData.eventId || new mongoose.Types.ObjectId().toString();
+      const eventId = eventData.eventId || new mongoose.Types.ObjectId().toString();
 
       const [outboxEvent] = await OutboxEvent.create(
         [

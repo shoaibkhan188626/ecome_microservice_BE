@@ -1,33 +1,21 @@
-import Category from "../entities/category.js";
-import { createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import Category from '../entities/category.js';
+import { createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "catalog-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('catalog-service', config.logLevel, config.isProduction);
 
 class CategoryService {
   async create(data) {
     try {
-      const {
-        name,
-        description,
-        parent,
-        image,
-        metaTitle,
-        metaDescription,
-        order,
-      } = data;
+      const { name, description, parent, image, metaTitle, metaDescription, order } = data;
 
       if (parent) {
         const parentCategory = await Category.findById(parent);
         if (!parentCategory) {
-          throw new Error("Parent category not found");
+          throw new Error('Parent category not found');
         }
         if (!parentCategory.isActive) {
-          throw new Error("Parent category is inactive");
+          throw new Error('Parent category is inactive');
         }
       }
 
@@ -47,7 +35,7 @@ class CategoryService {
 
       return category;
     } catch (error) {
-      logger.error("Create category error:", error);
+      logger.error('Create category error:', error);
       throw error;
     }
   }
@@ -59,18 +47,15 @@ class CategoryService {
         query.isActive = true;
       }
 
-      const category = await Category.findOne(query).populate(
-        "parent",
-        "name slug path",
-      );
+      const category = await Category.findOne(query).populate('parent', 'name slug path');
 
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error('Category not found');
       }
 
       return category;
     } catch (error) {
-      logger.error("Get category error:", error);
+      logger.error('Get category error:', error);
       throw error;
     }
   }
@@ -80,15 +65,15 @@ class CategoryService {
       const category = await Category.findOne({
         slug,
         isActive: true,
-      }).populate("parent", "name slug path");
+      }).populate('parent', 'name slug path');
 
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error('Category not found');
       }
 
       return category;
     } catch (error) {
-      logger.error("Get category by slug error:", error);
+      logger.error('Get category by slug error:', error);
       throw error;
     }
   }
@@ -97,7 +82,7 @@ class CategoryService {
     try {
       return await Category.findRoots();
     } catch (error) {
-      logger.error("Get root categories error:", error);
+      logger.error('Get root categories error:', error);
       throw error;
     }
   }
@@ -106,7 +91,7 @@ class CategoryService {
     try {
       return await Category.findChildren(categoryId);
     } catch (error) {
-      logger.error("Get children error:", error);
+      logger.error('Get children error:', error);
       throw error;
     }
   }
@@ -116,7 +101,7 @@ class CategoryService {
       const category = await this.getById(categoryId);
       return await Category.findDescendants(category.path);
     } catch (error) {
-      logger.error("Get descendants error:", error);
+      logger.error('Get descendants error:', error);
       throw error;
     }
   }
@@ -125,7 +110,7 @@ class CategoryService {
     try {
       return await Category.getTree(rootId);
     } catch (error) {
-      logger.error("Get tree error:", error);
+      logger.error('Get tree error:', error);
       throw error;
     }
   }
@@ -137,7 +122,7 @@ class CategoryService {
 
       return [...ancestors, category];
     } catch (error) {
-      logger.error("Get breadcrumbs error:", error);
+      logger.error('Get breadcrumbs error:', error);
       throw error;
     }
   }
@@ -147,32 +132,23 @@ class CategoryService {
       const category = await Category.findById(categoryId);
 
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error('Category not found');
       }
 
-      const {
-        name,
-        description,
-        parent,
-        image,
-        metaTitle,
-        metaDescription,
-        order,
-        isActive,
-      } = data;
+      const { name, description, parent, image, metaTitle, metaDescription, order, isActive } =
+        data;
 
-      const isMoving =
-        parent !== undefined && parent !== category.parent?.toString();
+      const isMoving = parent !== undefined && parent !== category.parent?.toString();
 
       if (isMoving) {
         if (parent) {
           const newParent = await Category.findById(parent);
           if (!newParent) {
-            throw new Error("New parent category not found");
+            throw new Error('New parent category not found');
           }
 
           if (newParent.path.startsWith(category.path)) {
-            throw new Error("Cannot move category to its own descendant");
+            throw new Error('Cannot move category to its own descendant');
           }
         }
 
@@ -186,8 +162,7 @@ class CategoryService {
       if (description !== undefined) category.description = description;
       if (image !== undefined) category.image = image;
       if (metaTitle !== undefined) category.metaTitle = metaTitle;
-      if (metaDescription !== undefined)
-        category.metaDescription = metaDescription;
+      if (metaDescription !== undefined) category.metaDescription = metaDescription;
       if (order !== undefined) category.order = order;
       if (isActive !== undefined) category.isActive = isActive;
 
@@ -197,7 +172,7 @@ class CategoryService {
 
       return category;
     } catch (error) {
-      logger.error("Update category error:", error);
+      logger.error('Update category error:', error);
       throw error;
     }
   }
@@ -207,13 +182,13 @@ class CategoryService {
       const category = await Category.findById(categoryId);
 
       if (!category) {
-        throw new Error("Category not found");
+        throw new Error('Category not found');
       }
 
       const descendants = await Category.findDescendants(category.path);
 
       if (category.productCount > 0) {
-        throw new Error("Cannot delete category with products");
+        throw new Error('Cannot delete category with products');
       }
 
       category.isActive = false;
@@ -226,13 +201,11 @@ class CategoryService {
         );
       }
 
-      logger.info(
-        `Category deleted (soft): ${category.name} (${category._id})`,
-      );
+      logger.info(`Category deleted (soft): ${category.name} (${category._id})`);
 
-      return { message: "Category deleted successfully" };
+      return { message: 'Category deleted successfully' };
     } catch (error) {
-      logger.error("Delete category error:", error);
+      logger.error('Delete category error:', error);
       throw error;
     }
   }
@@ -250,9 +223,9 @@ class CategoryService {
 
       logger.info(`Reordered ${categoryOrders.length} categories`);
 
-      return { message: "Categories reordered successfully" };
+      return { message: 'Categories reordered successfully' };
     } catch (error) {
-      logger.error("Reorder categories error:", error);
+      logger.error('Reorder categories error:', error);
       throw error;
     }
   }
@@ -260,7 +233,7 @@ class CategoryService {
   async search(query) {
     try {
       const categories = await Category.find({
-        name: { $regex: query, $options: "i" },
+        name: { $regex: query, $options: 'i' },
         isActive: true,
       })
         .limit(20)
@@ -268,7 +241,7 @@ class CategoryService {
 
       return categories;
     } catch (error) {
-      logger.error("Search categories error:", error);
+      logger.error('Search categories error:', error);
       throw error;
     }
   }
@@ -278,8 +251,8 @@ class CategoryService {
       const {
         page = 1,
         limit = 20,
-        sort = "name",
-        order = "asc",
+        sort = 'name',
+        order = 'asc',
         level = null,
         parent = null,
         includeInactive = false,
@@ -300,14 +273,10 @@ class CategoryService {
       }
 
       const skip = (page - 1) * limit;
-      const sortObj = { [sort]: order === "asc" ? 1 : -1 };
+      const sortObj = { [sort]: order === 'asc' ? 1 : -1 };
 
       const [categories, total] = await Promise.all([
-        Category.find(query)
-          .sort(sortObj)
-          .skip(skip)
-          .limit(limit)
-          .populate("parent", "name slug"),
+        Category.find(query).sort(sortObj).skip(skip).limit(limit).populate('parent', 'name slug'),
         Category.countDocuments(query),
       ]);
 
@@ -321,7 +290,7 @@ class CategoryService {
         },
       };
     } catch (error) {
-      logger.error("Get all categories error:", error);
+      logger.error('Get all categories error:', error);
       throw error;
     }
   }

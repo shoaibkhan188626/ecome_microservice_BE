@@ -1,8 +1,8 @@
-import { BaseConfig } from "@ecommerce/common";
+import { BaseConfig } from '@ecommerce/common';
 
 class Config extends BaseConfig {
   getRequiredEnvVars() {
-    return ["PORT", "MONGODB_URI", "REDIS_URL"];
+    return ['PORT', 'MONGODB_URI', 'REDIS_URL'];
   }
 
   get mongoUri() {
@@ -18,7 +18,7 @@ class Config extends BaseConfig {
     return {
       reservationTTL: parseInt(process.env.RESERVATION_TTL, 10) || 900,
       lowStockThreshold: parseInt(process.env.LOW_STOCK_THRESHOLD, 10) || 10,
-      enableBackorders: process.env.ENABLE_BACKORDERS === "true",
+      enableBackorders: process.env.ENABLE_BACKORDERS === 'true',
     };
   }
 

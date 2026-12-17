@@ -13,14 +13,27 @@ import { ErrorCodes } from '../constants/error-codes.js';
  * @param {boolean} [options.isOperational] - Is this a known/expected error?
  */
 export class AppError extends Error {
-  constructor({
-    code = ErrorCodes.INTERNAL_ERROR,
-    message = 'An unexpected error occurred',
-    statusCode = 500,
-    details = null,
-    cause = null,
-    isOperational = true,
-  } = {}) {
+  // Canonical form: new AppError({ code, message, statusCode, details, cause, isOperational })
+  // Legacy positional form used across services, kept working:
+  //   new AppError(message, statusCode?, code?, details?)
+  constructor(options = {}, statusCodeArg, codeArg, detailsArg) {
+    const normalized =
+      typeof options === 'string'
+        ? {
+            message: options,
+            statusCode: statusCodeArg ?? 500,
+            code: codeArg ?? ErrorCodes.INTERNAL_ERROR,
+            details: detailsArg ?? null,
+          }
+        : options;
+    const {
+      code = ErrorCodes.INTERNAL_ERROR,
+      message = 'An unexpected error occurred',
+      statusCode = 500,
+      details = null,
+      cause = null,
+      isOperational = true,
+    } = normalized;
     super(message);
 
     this.name = this.constructor.name;
@@ -140,6 +153,17 @@ export class ServiceUnavailableError extends AppError {
       message: `${serviceName} is temporarily unavailable`,
       statusCode: 503,
       isOperational: true,
+    });
+  }
+}
+
+export class InsufficientStockError extends AppError {
+  constructor(message = 'Insufficient stock', details = null) {
+    super({
+      code: ErrorCodes.INVENTORY_INSUFFICIENT_STOCK,
+      message,
+      statusCode: 409,
+      details,
     });
   }
 }

@@ -1,4 +1,4 @@
-import amqp from "amqplib";
+import amqp from 'amqplib';
 
 /**
  * RabbitMQ Message Broker
@@ -16,26 +16,26 @@ export class RabbitMQClient {
       this.connection = await amqp.connect(url);
       this.channel = await this.connection.createChannel();
 
-      this.logger.info("✅ RabbitMQ connected successfully");
+      this.logger.info('✅ RabbitMQ connected successfully');
 
-      this.connection.on("error", (err) => {
-        this.logger.error("RabbitMQ connection error:", err);
+      this.connection.on('error', (err) => {
+        this.logger.error('RabbitMQ connection error:', err);
       });
 
-      this.connection.on("close", () => {
-        this.logger.warn("⚠️  RabbitMQ connection closed");
+      this.connection.on('close', () => {
+        this.logger.warn('⚠️  RabbitMQ connection closed');
       });
 
       return this.channel;
     } catch (error) {
-      this.logger.error("Failed to connect to RabbitMQ:", error);
+      this.logger.error('Failed to connect to RabbitMQ:', error);
       throw error;
     }
   }
 
   async publishMessage(exchange, routingKey, message) {
     try {
-      await this.channel.assertExchange(exchange, "topic", { durable: true });
+      await this.channel.assertExchange(exchange, 'topic', { durable: true });
 
       const content = Buffer.from(JSON.stringify(message));
 
@@ -46,7 +46,7 @@ export class RabbitMQClient {
 
       this.logger.debug(`Message published to ${exchange}/${routingKey}`);
     } catch (error) {
-      this.logger.error("Publish message error:", error);
+      this.logger.error('Publish message error:', error);
       throw error;
     }
   }
@@ -54,7 +54,7 @@ export class RabbitMQClient {
   async consumeMessages(queue, exchange, routingKey, handler) {
     try {
       await this.channel.assertQueue(queue, { durable: true });
-      await this.channel.assertExchange(exchange, "topic", { durable: true });
+      await this.channel.assertExchange(exchange, 'topic', { durable: true });
       await this.channel.bindQueue(queue, exchange, routingKey);
 
       this.channel.consume(queue, async (msg) => {
@@ -64,7 +64,7 @@ export class RabbitMQClient {
             await handler(content);
             this.channel.ack(msg);
           } catch (error) {
-            this.logger.error("Message handler error:", error);
+            this.logger.error('Message handler error:', error);
             this.channel.nack(msg, false, false); // Dead letter queue
           }
         }
@@ -72,7 +72,7 @@ export class RabbitMQClient {
 
       this.logger.info(`Consuming messages from queue: ${queue}`);
     } catch (error) {
-      this.logger.error("Consume messages error:", error);
+      this.logger.error('Consume messages error:', error);
       throw error;
     }
   }
@@ -81,9 +81,9 @@ export class RabbitMQClient {
     try {
       await this.channel?.close();
       await this.connection?.close();
-      this.logger.info("👋 RabbitMQ connection closed");
+      this.logger.info('👋 RabbitMQ connection closed');
     } catch (error) {
-      this.logger.error("Error closing RabbitMQ:", error);
+      this.logger.error('Error closing RabbitMQ:', error);
     }
   }
 }

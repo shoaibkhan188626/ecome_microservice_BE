@@ -1,7 +1,7 @@
-import express from "express";
-import { ResponseHandler } from "@ecommerce/common";
-import config from "../../config/index.js";
-import os from "os";
+import express from 'express';
+import { ResponseHandler } from '@ecommerce/common';
+import config from '../../config/index.js';
+import os from 'os';
 
 const router = express.Router();
 
@@ -10,9 +10,9 @@ const router = express.Router();
  * used by load balancer and monitoring systems
  */
 
-router.get("/health", (req, res) => {
+router.get('/health', (req, res) => {
   const healthData = {
-    status: "UP",
+    status: 'UP',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     environment: config.nodeEnv,
@@ -32,7 +32,7 @@ router.get("/health", (req, res) => {
   ResponseHandler.success(res, healthData);
 });
 
-router.get("/ready", (req, res) => {
+router.get('/ready', (req, res) => {
   //Checks for dependencies (redis,rabbitmq,etc)
   //for now a simple check
 
@@ -40,7 +40,7 @@ router.get("/ready", (req, res) => {
   if (isReady) {
     ResponseHandler.success(res, { ready: true });
   } else {
-    ResponseHandler.error(res, "NOT_READY", "Service not ready", 503);
+    ResponseHandler.error(res, 'NOT_READY', 'Service not ready', 503);
   }
 });
 
@@ -48,7 +48,7 @@ router.get("/ready", (req, res) => {
  * Liveness probe - checks if service is alive
  */
 
-router.get("/live", (req, res) => {
+router.get('/live', (req, res) => {
   ResponseHandler.success(res, { alive: true });
 });
 

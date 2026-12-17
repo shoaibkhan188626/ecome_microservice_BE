@@ -1,83 +1,76 @@
-import WebhookEvent from "../infrastructure/database/webhook-event.js";
+import WebhookEvent from '../infrastructure/database/webhook-event.js';
 
 /**
- * Webhook idempotency middleware
- * Prevents duplicate webhook processing
+ * Webhook idempotency middleware.
+ *
+ * IMPORTANT: this must run AFTER provider signature verification.
+ * Running it first would let an unauthenticated caller pre-register an
+ * event id (blocking the genuine delivery) or get a 200 "already
+ * processed" for a forged replay. The payment routes therefore verify
+ * the signature in a preceding middleware and only then claim the event.
+ *
+ * Claim semantics (atomic where Mongo allows):
+ *  - first delivery      -> record created as "processing", handler runs
+ *  - duplicate completed -> 200 already_processed, handler does NOT run
+ *  - duplicate in flight -> 409 processing
+ *  - retry after failure -> record flipped failed -> processing, handler runs
  */
 export const webhookIdempotency = (options = {}) => {
-  const {
-    provider, // 'razorpay' | 'stripe'
-    getEventId, // Function to extract event ID from req
-    getEventType, // Function to extract event type from req
-  } = options;
+  const { provider, getEventId, getEventType } = options;
 
   return async (req, res, next) => {
     try {
       const eventId = getEventId(req);
-      const eventType = getEventType(req);
+      const eventType = getEventType(req) || 'unknown';
 
       if (!eventId) {
-        return res.status(400).json({ error: "Missing event ID" });
+        return res.status(400).json({ error: 'Missing event ID' });
       }
 
-      // Check if already processed
-      const existing = await WebhookEvent.findOne({
-        providerEventId: eventId,
-        provider,
-      });
+      const filter = { providerEventId: String(eventId), provider };
 
-      if (existing) {
-        if (existing.status === "completed") {
-          // Already processed - return 200 but don't process again
-          console.log(`Webhook ${eventId} already processed, skipping`);
-          return res.status(200).json({
-            status: "already_processed",
-            message: "Event already handled",
-          });
-        }
-
-        if (existing.status === "processing") {
-          // Currently processing - return 409 conflict
-          return res.status(409).json({
-            status: "processing",
-            message: "Event currently being processed",
-          });
-        }
-      }
-
-      // Create or update webhook event record
-      const webhookEvent = await WebhookEvent.findOneAndUpdate(
-        { providerEventId: eventId },
-        {
-          providerEventId: eventId,
-          provider,
+      let webhookEvent = null;
+      try {
+        webhookEvent = await WebhookEvent.create({
+          ...filter,
           eventType,
           payload: req.body,
-          status: "processing",
-        },
-        { upsert: true, new: true },
-      );
-
-      // Attach to request for later use
-      req.webhookEvent = webhookEvent;
-
-      // Override res.json to capture result
-      const originalJson = res.json.bind(res);
-      res.json = async (body) => {
-        // Update webhook event with result
-        await WebhookEvent.findByIdAndUpdate(webhookEvent._id, {
-          status: body.error ? "failed" : "completed",
-          result: body,
-          processedAt: new Date(),
-          errorMessage: body.error?.message,
+          status: 'processing',
         });
+      } catch (err) {
+        if (err?.code !== 11000) throw err; // not a duplicate-key race
+      }
 
-        return originalJson(body);
-      };
+      if (!webhookEvent) {
+        // Someone else claimed it first. Only a failed attempt may retry,
+        // and that transition is a single atomic update.
+        webhookEvent = await WebhookEvent.findOneAndUpdate(
+          { ...filter, status: 'failed' },
+          {
+            $set: { eventType, payload: req.body, status: 'processing' },
+            $unset: { errorMessage: '' },
+          },
+          { new: true },
+        );
+      }
 
+      if (!webhookEvent) {
+        const existing = await WebhookEvent.findOne(filter);
+        if (existing?.status === 'completed') {
+          return res.status(200).json({
+            status: 'already_processed',
+            message: 'Event already handled',
+          });
+        }
+        return res.status(409).json({
+          status: 'processing',
+          message: 'Event currently being processed',
+        });
+      }
+
+      req.webhookEvent = webhookEvent;
       next();
     } catch (error) {
-      console.error("Webhook idempotency error:", error);
       next(error);
     }
   };

@@ -1,24 +1,21 @@
-import Order from "../entities/order.js";
+import Order from '../entities/order.js';
 import {
   OrderStates,
   OrderEvents,
   canTransition,
   getNextState,
-} from "../state-machine/order-states.js";
+} from '../state-machine/order-states.js';
 import {
   createLogger,
   HTTPClient,
   DateHelper,
   TransactionManager,
   AppError,
-} from "@ecommerce/common";
-import config from "../../config/index.js";
+} from '@ecommerce/common';
+import config from '../../config/index.js';
+import { fetchAndVerifyPayment } from './payment-verification.js';
 
-const logger = createLogger(
-  "order-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('order-service', config.logLevel, config.isProduction);
 
 /**
  * Order Service - Business Logic for Order Management
@@ -31,6 +28,7 @@ class OrderService {
     this.cartService = new HTTPClient(config.services.cart);
     this.inventoryService = new HTTPClient(config.services.inventory);
     this.catalogService = new HTTPClient(config.services.catalog);
+    this.paymentService = new HTTPClient(config.services.payment);
     this.transactionManager = new TransactionManager(); // ADDED
   }
 
@@ -54,7 +52,7 @@ class OrderService {
       }
 
       // Get user's cart
-      const cartResponse = await this.cartService.get("/api/cart", {
+      const cartResponse = await this.cartService.get('/api/cart', {
         headers: { Authorization: `Bearer ${orderData.token}` },
       });
 
@@ -63,7 +61,7 @@ class OrderService {
         !cartResponse.data.items ||
         cartResponse.data.items.length === 0
       ) {
-        throw new AppError("Cart is empty", 400);
+        throw new AppError('Cart is empty', 400);
       }
 
       const cart = cartResponse.data;
@@ -71,7 +69,7 @@ class OrderService {
       // Reserve inventory BEFORE transaction (external service call)
       const reservationId = `order_${Date.now()}_${userId}`;
       const reservationPromises = cart.items.map((item) =>
-        this.inventoryService.post("/api/inventory/reserve", {
+        this.inventoryService.post('/api/inventory/reserve', {
           sku: item.sku,
           quantity: item.quantity,
           reservationId,
@@ -82,100 +80,85 @@ class OrderService {
       try {
         await Promise.all(reservationPromises);
       } catch (error) {
-        logger.error("Inventory reservation failed:", error);
-        throw new AppError("Insufficient stock for one or more items", 400);
+        logger.error('Inventory reservation failed:', error);
+        throw new AppError('Insufficient stock for one or more items', 400);
       }
 
       // START TRANSACTION WITH OUTBOX EVENT
-      const { result: order, outboxEvent } =
-        await this.transactionManager.withOutboxEvent(
-          async (session) => {
-            // Calculate order totals
-            const {
-              shippingAddress,
-              billingAddress,
-              paymentMethod,
-              shippingMethod,
-            } = orderData;
+      const { result: order, outboxEvent } = await this.transactionManager.withOutboxEvent(
+        async (session) => {
+          // Calculate order totals
+          const { shippingAddress, billingAddress, paymentMethod, shippingMethod } = orderData;
 
-            const subtotal = cart.total;
-            const tax = this.calculateTax(subtotal);
-            const shippingCost = this.calculateShipping(
-              shippingMethod,
-              shippingAddress,
-            );
-            const discount = cart.discountTotal || 0;
-            const total = subtotal + tax + shippingCost - discount;
+          const subtotal = cart.total;
+          const tax = this.calculateTax(subtotal);
+          const shippingCost = this.calculateShipping(shippingMethod, shippingAddress);
+          const discount = cart.discountTotal || 0;
+          const total = subtotal + tax + shippingCost - discount;
 
-            // Create order (within transaction)
-            const order = new Order({
-              userId,
-              items: cart.items.map((item) => ({
-                productId: item.productId,
-                variantId: item.variantId,
-                sku: item.sku,
-                name: item.name,
-                price: item.price,
-                quantity: item.quantity,
-                image: item.image,
-                attributes: item.attributes,
-              })),
-              subtotal,
-              tax,
-              shippingCost,
-              discount,
-              total,
-              currency: "USD",
-              shippingAddress,
-              billingAddress,
-              paymentMethod,
-              shippingMethod: shippingMethod || "standard",
-              status: OrderStates.PENDING,
-              paymentStatus: "pending",
-              reservationId,
-              reservationExpiry: DateHelper.addMinutes(
-                new Date(),
-                config.order.expiryMinutes,
-              ),
-              expiresAt: DateHelper.addMinutes(
-                new Date(),
-                config.order.expiryMinutes,
-              ),
-              idempotencyKey,
-            });
+          // Create order (within transaction)
+          const order = new Order({
+            userId,
+            items: cart.items.map((item) => ({
+              productId: item.productId,
+              variantId: item.variantId,
+              sku: item.sku,
+              name: item.name,
+              price: item.price,
+              quantity: item.quantity,
+              image: item.image,
+              attributes: item.attributes,
+            })),
+            subtotal,
+            tax,
+            shippingCost,
+            discount,
+            total,
+            currency: config.defaultCurrency,
+            shippingAddress,
+            billingAddress,
+            paymentMethod,
+            shippingMethod: shippingMethod || 'standard',
+            status: OrderStates.PENDING,
+            paymentStatus: 'pending',
+            reservationId,
+            reservationExpiry: DateHelper.addMinutes(new Date(), config.order.expiryMinutes),
+            expiresAt: DateHelper.addMinutes(new Date(), config.order.expiryMinutes),
+            idempotencyKey,
+          });
 
-            // Add initial state to history
-            order.stateHistory.push({
-              to: OrderStates.PENDING,
-              event: "order_created",
-              timestamp: new Date(),
-              reason: "Order created",
-            });
+          // Add initial state to history
+          order.stateHistory.push({
+            to: OrderStates.PENDING,
+            event: 'order_created',
+            timestamp: new Date(),
+            reason: 'Order created',
+          });
 
-            await order.save({ session });
+          await order.save({ session });
 
-            return order;
+          return order;
+        },
+        {
+          eventType: 'order.created', // This will be published to RabbitMQ
+          aggregateType: 'order',
+          payload: {
+            orderId: null, // Will be set to order._id after creation
+            orderNumber: null, // Will be set after creation
+            userId,
+            total: cart.total,
+            itemCount: cart.items.length,
+            items: cart.items.map((i) => ({
+              sku: i.sku,
+              quantity: i.quantity,
+              price: i.price,
+            })),
+            reservationId,
+            status: 'pending',
           },
-          {
-            eventType: "order.created", // This will be published to RabbitMQ
-            aggregateType: "order",
-            payload: {
-              orderId: null, // Will be set to order._id after creation
-              orderNumber: null, // Will be set after creation
-              userId,
-              total: cart.total,
-              itemCount: cart.items.length,
-              items: cart.items.map((i) => ({
-                sku: i.sku,
-                quantity: i.quantity,
-                price: i.price,
-              })),
-              reservationId,
-              status: "pending",
-            },
-            correlationId: idempotencyKey || `corr_${Date.now()}`,
-          },
-        );
+          correlationId: idempotencyKey || `corr_${Date.now()}`,
+        },
+      );
 
       // Update outbox payload with actual order ID and number
       outboxEvent.payload.orderId = order._id.toString();
@@ -185,11 +168,11 @@ class OrderService {
 
       // Clear cart (non-critical, outside transaction)
       try {
-        await this.cartService.delete("/api/cart", {
+        await this.cartService.delete('/api/cart', {
           headers: { Authorization: `Bearer ${orderData.token}` },
         });
       } catch (error) {
-        logger.warn("Failed to clear cart:", error);
+        logger.warn('Failed to clear cart:', error);
         // Non-critical - continue
       }
 
@@ -199,7 +182,7 @@ class OrderService {
 
       return order;
     } catch (error) {
-      logger.error("Create order error:", error);
+      logger.error('Create order error:', error);
       throw error;
     }
   }
@@ -207,99 +190,87 @@ class OrderService {
   /**
    * Process payment (COMMAND) - WITH TRANSACTION & OUTBOX
    */
-  async processPayment(orderId, paymentData) {
+  async processPayment(orderId, paymentData, actor = null) {
     try {
       const order = await Order.findById(orderId);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       if (!canTransition(order.status, OrderEvents.PAYMENT_RECEIVED)) {
-        throw new AppError(
-          `Cannot process payment in ${order.status} state`,
-          400,
-        );
+        throw new AppError(`Cannot process payment in ${order.status} state`, 400);
       }
 
-      // TODO: Call Payment Service to process payment
-      const paymentSuccess = true;
+      // Only the order owner (or an admin) may confirm payment.
+      if (
+        actor &&
+        !['admin', 'super_admin'].includes(actor.role) &&
+        String(order.userId) !== String(actor.userId)
+      ) {
+        throw new AppError({ message: 'Access denied', statusCode: 403 });
+      }
 
-      if (paymentSuccess) {
+      // Verify with payment-service (service-authenticated) that the
+      // payment exists, belongs to this order/user, matches amount and
+      // currency, and is captured/succeeded. Fails closed: on any
+      // mismatch/unavailability the order stays pending and inventory
+      // is not committed.
+      const verifiedPayment = await fetchAndVerifyPayment(
+        this.paymentService,
+        order,
+        paymentData.paymentId,
+      ).catch((err) => {
+        throw new AppError({ message: err.message, statusCode: err.status || 502 });
+      });
+
+      if (verifiedPayment) {
         // Commit inventory and update order in transaction
-        const { result: updatedOrder } =
-          await this.transactionManager.withOutboxEvent(
-            async (session) => {
-              // Commit inventory reservations
-              const commitPromises = order.items.map((item) =>
-                this.inventoryService.post("/api/inventory/commit", {
-                  sku: item.sku,
-                  quantity: item.quantity,
-                  orderId: order.orderNumber,
-                }),
-              );
+        const { result: updatedOrder } = await this.transactionManager.withOutboxEvent(
+          async (session) => {
+            // Commit inventory reservations
+            const commitPromises = order.items.map((item) =>
+              this.inventoryService.post('/api/inventory/commit', {
+                sku: item.sku,
+                quantity: item.quantity,
+                orderId: order.orderNumber,
+              }),
+            );
 
-              await Promise.all(commitPromises);
+            await Promise.all(commitPromises);
 
-              // Transition to confirmed
-              const newState = getNextState(
-                order.status,
-                OrderEvents.PAYMENT_RECEIVED,
-              );
-              order.transitionTo(
-                newState,
-                OrderEvents.PAYMENT_RECEIVED,
-                null,
-                "Payment received",
-              );
-              order.paymentStatus = "paid";
-              order.paymentId = paymentData.paymentId;
-              order.paidAt = new Date();
+            // Transition to confirmed
+            const newState = getNextState(order.status, OrderEvents.PAYMENT_RECEIVED);
+            order.transitionTo(newState, OrderEvents.PAYMENT_RECEIVED, null, 'Payment received');
+            order.paymentStatus = 'paid';
+            order.paymentId = paymentData.paymentId;
+            order.paidAt = new Date();
 
-              await order.save({ session });
+            await order.save({ session });
 
-              return order;
+            return order;
+          },
+          {
+            eventType: 'order.payment_confirmed',
+            aggregateType: 'order',
+            aggregateId: order._id.toString(),
+            payload: {
+              orderId: order._id.toString(),
+              orderNumber: order.orderNumber,
+              userId: order.userId,
+              paymentId: paymentData.paymentId,
+              amount: order.total,
+              paidAt: new Date().toISOString(),
             },
-            {
-              eventType: "order.payment_confirmed",
-              aggregateType: "order",
-              aggregateId: order._id.toString(),
-              payload: {
-                orderId: order._id.toString(),
-                orderNumber: order.orderNumber,
-                userId: order.userId,
-                paymentId: paymentData.paymentId,
-                amount: order.total,
-                paidAt: new Date().toISOString(),
-              },
-            },
-          );
+          },
+        );
 
         logger.info(`Payment processed for order: ${order.orderNumber}`);
 
         return updatedOrder;
-      } else {
-        // Payment failed - release reservations
-        await this.releaseInventoryReservations(
-          order.reservationId,
-          order.items,
-        );
-
-        const newState = getNextState(order.status, OrderEvents.PAYMENT_FAILED);
-        order.transitionTo(
-          newState,
-          OrderEvents.PAYMENT_FAILED,
-          null,
-          "Payment failed",
-        );
-        order.paymentStatus = "failed";
-
-        await order.save();
-
-        throw new AppError("Payment failed", 400);
       }
     } catch (error) {
-      logger.error("Process payment error:", error);
+      logger.error('Process payment error:', error);
       throw error;
     }
   }
@@ -312,7 +283,7 @@ class OrderService {
       const order = await Order.findById(orderId);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       if (!canTransition(order.status, OrderEvents.CANCEL_ORDER)) {
@@ -321,59 +292,47 @@ class OrderService {
 
       // Release inventory reservations if still pending
       if (order.status === OrderStates.PENDING) {
-        await this.releaseInventoryReservations(
-          order.reservationId,
-          order.items,
-        );
+        await this.releaseInventoryReservations(order.reservationId, order.items);
       }
 
       // Refund if payment was made (outside transaction - external service)
-      if (order.paymentStatus === "paid") {
+      if (order.paymentStatus === 'paid') {
         // TODO: Call Payment Service to process refund
         logger.info(`Refund initiated for order: ${order.orderNumber}`);
       }
 
       // Update order in transaction with outbox event
-      const { result: updatedOrder } =
-        await this.transactionManager.withOutboxEvent(
-          async (session) => {
-            const newState = getNextState(
-              order.status,
-              OrderEvents.CANCEL_ORDER,
-            );
-            order.transitionTo(
-              newState,
-              OrderEvents.CANCEL_ORDER,
-              performedBy,
-              reason,
-            );
-            order.cancelledAt = new Date();
-            order.cancellationReason = reason;
+      const { result: updatedOrder } = await this.transactionManager.withOutboxEvent(
+        async (session) => {
+          const newState = getNextState(order.status, OrderEvents.CANCEL_ORDER);
+          order.transitionTo(newState, OrderEvents.CANCEL_ORDER, performedBy, reason);
+          order.cancelledAt = new Date();
+          order.cancellationReason = reason;
 
-            await order.save({ session });
+          await order.save({ session });
 
-            return order;
+          return order;
+        },
+        {
+          eventType: 'order.cancelled',
+          aggregateType: 'order',
+          aggregateId: order._id.toString(),
+          payload: {
+            orderId: order._id.toString(),
+            orderNumber: order.orderNumber,
+            userId: order.userId,
+            reason,
+            cancelledAt: new Date().toISOString(),
+            refundRequired: order.paymentStatus === 'paid',
           },
-          {
-            eventType: "order.cancelled",
-            aggregateType: "order",
-            aggregateId: order._id.toString(),
-            payload: {
-              orderId: order._id.toString(),
-              orderNumber: order.orderNumber,
-              userId: order.userId,
-              reason,
-              cancelledAt: new Date().toISOString(),
-              refundRequired: order.paymentStatus === "paid",
-            },
-          },
-        );
+        },
+      );
 
       logger.info(`Order cancelled: ${order.orderNumber} - Reason: ${reason}`);
 
       return updatedOrder;
     } catch (error) {
-      logger.error("Cancel order error:", error);
+      logger.error('Cancel order error:', error);
       throw error;
     }
   }
@@ -395,12 +354,12 @@ class OrderService {
       const order = await Order.findOne(query);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       return order;
     } catch (error) {
-      logger.error("Get order error:", error);
+      logger.error('Get order error:', error);
       throw error;
     }
   }
@@ -419,12 +378,12 @@ class OrderService {
       const order = await Order.findOne(query);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       return order;
     } catch (error) {
-      logger.error("Get order by number error:", error);
+      logger.error('Get order by number error:', error);
       throw error;
     }
   }
@@ -434,7 +393,7 @@ class OrderService {
     try {
       const releasePromises = items.map((item) =>
         this.inventoryService
-          .post("/api/inventory/release", {
+          .post('/api/inventory/release', {
             sku: item.sku,
             quantity: item.quantity,
             reservationId,
@@ -446,7 +405,7 @@ class OrderService {
 
       await Promise.all(releasePromises);
     } catch (error) {
-      logger.error("Release reservations error:", error);
+      logger.error('Release reservations error:', error);
     }
   }
 
@@ -455,7 +414,7 @@ class OrderService {
     return Math.round(subtotal * taxRate * 100) / 100;
   }
 
-  calculateShipping(method, address) {
+  calculateShipping(method, _address) {
     const rates = {
       standard: 5.0,
       express: 15.0,
@@ -470,13 +429,7 @@ class OrderService {
    */
   async getUserOrders(userId, options = {}) {
     try {
-      const {
-        status,
-        page = 1,
-        limit = 20,
-        sort = "createdAt",
-        order = "desc",
-      } = options;
+      const { status, page = 1, limit = 20, sort = 'createdAt', order = 'desc' } = options;
 
       const query = { userId };
 
@@ -485,7 +438,7 @@ class OrderService {
       }
 
       const skip = (page - 1) * limit;
-      const sortObj = { [sort]: order === "desc" ? -1 : 1 };
+      const sortObj = { [sort]: order === 'desc' ? -1 : 1 };
 
       const [orders, total] = await Promise.all([
         Order.find(query).sort(sortObj).skip(skip).limit(limit).lean(),
@@ -504,7 +457,7 @@ class OrderService {
         },
       };
     } catch (error) {
-      logger.error("Get user orders error:", error);
+      logger.error('Get user orders error:', error);
       throw error;
     }
   }
@@ -519,8 +472,8 @@ class OrderService {
         paymentStatus,
         page = 1,
         limit = 20,
-        sort = "createdAt",
-        order = "desc",
+        sort = 'createdAt',
+        order = 'desc',
         search,
       } = options;
 
@@ -536,13 +489,13 @@ class OrderService {
 
       if (search) {
         query.$or = [
-          { orderNumber: { $regex: search, $options: "i" } },
-          { "shippingAddress.email": { $regex: search, $options: "i" } },
+          { orderNumber: { $regex: search, $options: 'i' } },
+          { 'shippingAddress.email': { $regex: search, $options: 'i' } },
         ];
       }
 
       const skip = (page - 1) * limit;
-      const sortObj = { [sort]: order === "desc" ? -1 : 1 };
+      const sortObj = { [sort]: order === 'desc' ? -1 : 1 };
 
       const [orders, total] = await Promise.all([
         Order.find(query).sort(sortObj).skip(skip).limit(limit).lean(),
@@ -561,7 +514,7 @@ class OrderService {
         },
       };
     } catch (error) {
-      logger.error("Get all orders error:", error);
+      logger.error('Get all orders error:', error);
       throw error;
     }
   }
@@ -574,52 +527,45 @@ class OrderService {
       const order = await Order.findById(orderId);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       if (!canTransition(order.status, OrderEvents.START_PROCESSING)) {
-        throw new AppError(
-          `Cannot start processing order in ${order.status} state`,
-          400,
-        );
+        throw new AppError(`Cannot start processing order in ${order.status} state`, 400);
       }
 
-      const { result: updatedOrder } =
-        await this.transactionManager.withOutboxEvent(
-          async (session) => {
-            const newState = getNextState(
-              order.status,
-              OrderEvents.START_PROCESSING,
-            );
-            order.transitionTo(
-              newState,
-              OrderEvents.START_PROCESSING,
-              performedBy,
-              "Order processing started",
-            );
-            order.processingStartedAt = new Date();
+      const { result: updatedOrder } = await this.transactionManager.withOutboxEvent(
+        async (session) => {
+          const newState = getNextState(order.status, OrderEvents.START_PROCESSING);
+          order.transitionTo(
+            newState,
+            OrderEvents.START_PROCESSING,
+            performedBy,
+            'Order processing started',
+          );
+          order.processingStartedAt = new Date();
 
-            await order.save({ session });
-            return order;
+          await order.save({ session });
+          return order;
+        },
+        {
+          eventType: 'order.processing_started',
+          aggregateType: 'order',
+          aggregateId: order._id.toString(),
+          payload: {
+            orderId: order._id.toString(),
+            orderNumber: order.orderNumber,
+            userId: order.userId,
+            performedBy,
+            startedAt: new Date().toISOString(),
           },
-          {
-            eventType: "order.processing_started",
-            aggregateType: "order",
-            aggregateId: order._id.toString(),
-            payload: {
-              orderId: order._id.toString(),
-              orderNumber: order.orderNumber,
-              userId: order.userId,
-              performedBy,
-              startedAt: new Date().toISOString(),
-            },
-          },
-        );
+        },
+      );
 
       logger.info(`Order processing started: ${order.orderNumber}`);
       return updatedOrder;
     } catch (error) {
-      logger.error("Start processing error:", error);
+      logger.error('Start processing error:', error);
       throw error;
     }
   }
@@ -632,51 +578,43 @@ class OrderService {
       const order = await Order.findById(orderId);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       if (!canTransition(order.status, OrderEvents.SHIP_ORDER)) {
         throw new AppError(`Cannot ship order in ${order.status} state`, 400);
       }
 
-      const { result: updatedOrder } =
-        await this.transactionManager.withOutboxEvent(
-          async (session) => {
-            const newState = getNextState(order.status, OrderEvents.SHIP_ORDER);
-            order.transitionTo(
-              newState,
-              OrderEvents.SHIP_ORDER,
-              performedBy,
-              "Order shipped",
-            );
-            order.trackingNumber = shippingData.trackingNumber;
-            order.carrier = shippingData.carrier;
-            order.shippedAt = new Date();
+      const { result: updatedOrder } = await this.transactionManager.withOutboxEvent(
+        async (session) => {
+          const newState = getNextState(order.status, OrderEvents.SHIP_ORDER);
+          order.transitionTo(newState, OrderEvents.SHIP_ORDER, performedBy, 'Order shipped');
+          order.trackingNumber = shippingData.trackingNumber;
+          order.carrier = shippingData.carrier;
+          order.shippedAt = new Date();
 
-            await order.save({ session });
-            return order;
+          await order.save({ session });
+          return order;
+        },
+        {
+          eventType: 'order.shipped',
+          aggregateType: 'order',
+          aggregateId: order._id.toString(),
+          payload: {
+            orderId: order._id.toString(),
+            orderNumber: order.orderNumber,
+            userId: order.userId,
+            trackingNumber: shippingData.trackingNumber,
+            carrier: shippingData.carrier,
+            shippedAt: new Date().toISOString(),
           },
-          {
-            eventType: "order.shipped",
-            aggregateType: "order",
-            aggregateId: order._id.toString(),
-            payload: {
-              orderId: order._id.toString(),
-              orderNumber: order.orderNumber,
-              userId: order.userId,
-              trackingNumber: shippingData.trackingNumber,
-              carrier: shippingData.carrier,
-              shippedAt: new Date().toISOString(),
-            },
-          },
-        );
-
-      logger.info(
-        `Order shipped: ${order.orderNumber} - Tracking: ${shippingData.trackingNumber}`,
+        },
       );
+
+      logger.info(`Order shipped: ${order.orderNumber} - Tracking: ${shippingData.trackingNumber}`);
       return updatedOrder;
     } catch (error) {
-      logger.error("Ship order error:", error);
+      logger.error('Ship order error:', error);
       throw error;
     }
   }
@@ -689,51 +627,39 @@ class OrderService {
       const order = await Order.findById(orderId);
 
       if (!order) {
-        throw new AppError("Order not found", 404);
+        throw new AppError('Order not found', 404);
       }
 
       if (!canTransition(order.status, OrderEvents.DELIVER_ORDER)) {
-        throw new AppError(
-          `Cannot mark as delivered in ${order.status} state`,
-          400,
-        );
+        throw new AppError(`Cannot mark as delivered in ${order.status} state`, 400);
       }
 
-      const { result: updatedOrder } =
-        await this.transactionManager.withOutboxEvent(
-          async (session) => {
-            const newState = getNextState(
-              order.status,
-              OrderEvents.DELIVER_ORDER,
-            );
-            order.transitionTo(
-              newState,
-              OrderEvents.DELIVER_ORDER,
-              performedBy,
-              "Order delivered",
-            );
-            order.deliveredAt = new Date();
+      const { result: updatedOrder } = await this.transactionManager.withOutboxEvent(
+        async (session) => {
+          const newState = getNextState(order.status, OrderEvents.DELIVER_ORDER);
+          order.transitionTo(newState, OrderEvents.DELIVER_ORDER, performedBy, 'Order delivered');
+          order.deliveredAt = new Date();
 
-            await order.save({ session });
-            return order;
+          await order.save({ session });
+          return order;
+        },
+        {
+          eventType: 'order.delivered',
+          aggregateType: 'order',
+          aggregateId: order._id.toString(),
+          payload: {
+            orderId: order._id.toString(),
+            orderNumber: order.orderNumber,
+            userId: order.userId,
+            deliveredAt: new Date().toISOString(),
           },
-          {
-            eventType: "order.delivered",
-            aggregateType: "order",
-            aggregateId: order._id.toString(),
-            payload: {
-              orderId: order._id.toString(),
-              orderNumber: order.orderNumber,
-              userId: order.userId,
-              deliveredAt: new Date().toISOString(),
-            },
-          },
-        );
+        },
+      );
 
       logger.info(`Order delivered: ${order.orderNumber}`);
       return updatedOrder;
     } catch (error) {
-      logger.error("Deliver order error:", error);
+      logger.error('Deliver order error:', error);
       throw error;
     }
   }

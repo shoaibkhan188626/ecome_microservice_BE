@@ -1,24 +1,15 @@
-import tokenService from "../../domain/services/token-service.js";
-import { ResponseHandler, createLogger } from "@ecommerce/common";
-import config from "../../config/index.js";
+import tokenService from '../../domain/services/token-service.js';
+import { ResponseHandler, createLogger } from '@ecommerce/common';
+import config from '../../config/index.js';
 
-const logger = createLogger(
-  "auth-service",
-  config.logLevel,
-  config.isProduction,
-);
+const logger = createLogger('auth-service', config.logLevel, config.isProduction);
 
 const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return ResponseHandler.error(
-        res,
-        "UNAUTHORIZED",
-        "No token provided",
-        401,
-      );
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return ResponseHandler.error(res, 'UNAUTHORIZED', 'No token provided', 401);
     }
 
     const token = authHeader.substring(7);
@@ -26,7 +17,7 @@ const authenticate = async (req, res, next) => {
     const decoded = tokenService.verifyAccessToken(token);
 
     if (tokenService.isTokenExpired(decoded)) {
-      return ResponseHandler.error(res, "UNAUTHORIZED", "Token expired", 401);
+      return ResponseHandler.error(res, 'UNAUTHORIZED', 'Token expired', 401);
     }
 
     req.user = {
@@ -38,8 +29,8 @@ const authenticate = async (req, res, next) => {
 
     next();
   } catch (error) {
-    logger.error("Authentication error:", error);
-    return ResponseHandler.error(res, "UNAUTHORIZED", "Invalid token", 401);
+    logger.error('Authentication error:', error);
+    return ResponseHandler.error(res, 'UNAUTHORIZED', 'Invalid token', 401);
   }
 };
 

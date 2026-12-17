@@ -34,9 +34,11 @@ describe('Error Handler Middleware', () => {
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
+      data: null,
       error: {
         code: 'PAYMENT_NOT_FOUND',
         message: 'Payment not found: pay_123',
+        details: null,
       },
       metadata: expect.any(Object),
     });
@@ -44,6 +46,7 @@ describe('Error Handler Middleware', () => {
 
   it('should handle PaymentGatewayError', () => {
     const gatewayError = new Error('Gateway connection failed');
+    gatewayError.response = { data: { reason: 'gateway_down' } };
     const err = new PaymentGatewayError('Failed to process payment', gatewayError);
     const req = mockRequest();
     const res = mockResponse();
@@ -54,10 +57,11 @@ describe('Error Handler Middleware', () => {
     expect(res.status).toHaveBeenCalledWith(502);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
+      data: null,
       error: {
         code: 'PAYMENT_GATEWAY_ERROR',
         message: 'Failed to process payment',
-        details: expect.any(Object),
+        details: { reason: 'gateway_down' },
       },
       metadata: expect.any(Object),
     });
@@ -74,9 +78,11 @@ describe('Error Handler Middleware', () => {
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
+      data: null,
       error: {
         code: 'PAYMENT_INVALID_WEBHOOK',
         message: 'Invalid webhook signature',
+        details: null,
       },
       metadata: expect.any(Object),
     });
@@ -97,6 +103,7 @@ describe('Error Handler Middleware', () => {
     expect(res.status).toHaveBeenCalledWith(502);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
+      data: null,
       error: {
         code: 'PAYMENT_GATEWAY_ERROR',
         message: 'Payment gateway error',
@@ -124,6 +131,7 @@ describe('Error Handler Middleware', () => {
     expect(res.status).toHaveBeenCalledWith(502);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
+      data: null,
       error: {
         code: 'PAYMENT_GATEWAY_ERROR',
         message: 'Payment gateway error',
@@ -137,27 +145,22 @@ describe('Error Handler Middleware', () => {
     });
   });
 
-  it('should handle unknown errors in production', () => {
+  it('should hide unknown error messages outside development', () => {
     const err = new Error('Something went wrong');
     const req = mockRequest();
     const res = mockResponse();
     const next = vi.fn();
-
-    // Mock production environment
-    vi.mock('../../../src/config/index.js', () => ({
-      default: {
-        isProduction: true,
-      },
-    }));
 
     errorHandler(err, req, res, next);
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
+      data: null,
       error: {
         code: 'INTERNAL_ERROR',
         message: 'An unexpected error occurred',
+        details: null,
       },
       metadata: expect.any(Object),
     });
