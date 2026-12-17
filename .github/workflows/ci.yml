@@ -1,0 +1,116 @@
+# CI: install (frozen lockfile) -> lint -> format check -> tests,
+# Compose validation for dev + prod, and a Docker build per service.
+# Actions are pinned to major versions; pin to full commit SHAs if the
+# repo adopts a stricter supply-chain policy.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, format and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm 9.15.0
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Install Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Tests
+        run: pnpm test
+
+  compose:
+    name: Validate Compose files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate development Compose file
+        run: docker compose -f docker-compose.yml config --quiet
+
+      - name: Validate production Compose file (dummy secrets)
+        env:
+          MONGO_ROOT_PASSWORD: ci-dummy-not-a-secret
+          REDIS_PASSWORD: ci-dummy-not-a-secret
+          RABBITMQ_PASS: ci-dummy-not-a-secret
+          JWT_SECRET: ci-dummy-not-a-secret
+          JWT_REFRESH_SECRET: ci-dummy-not-a-secret
+          SERVICE_API_KEY: ci-dummy-not-a-secret
+          RAZORPAY_KEY_ID: ci-dummy-not-a-secret
+          RAZORPAY_KEY_SECRET: ci-dummy-not-a-secret
+          RAZORPAY_WEBHOOK_SECRET: ci-dummy-not-a-secret
+          GRAFANA_ADMIN_PASSWORD: ci-dummy-not-a-secret
+          ALLOWED_ORIGINS: https://example.com
+        run: docker compose -f docker-compose.prod.yml config --quiet
+
+      - name: Production file must not contain development defaults
+        run: |
+          if grep -nE 'dev-only|change-me|rzp_test' docker-compose.prod.yml; then
+            echo "::error::docker-compose.prod.yml contains a development default secret"
+            exit 1
+          fi
+
+  docker:
+    name: Docker build (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - catalog-service
+          - inventory-service
+          - cart-service
+          - order-service
+          - payment-service
+          - notification-service
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.service }} image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          push: false
+          tags: ecommerce/${{ matrix.service }}:ci
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
