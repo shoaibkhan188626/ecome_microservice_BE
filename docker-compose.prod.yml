@@ -1,0 +1,614 @@
+# =============================================================================
+# PRODUCTION — docker-compose.prod.yml (standalone; do NOT combine with the
+# development file)
+#
+#   cp .env.example .env   # fill in real secrets; keep .env out of git
+#   docker compose -f docker-compose.prod.yml up --build -d
+#
+# - No default secrets: every credential is ${VAR:?…} and Compose aborts
+#   if it is unset. Values come from the shell environment or .env.
+# - Only the API gateway is published. MongoDB, Redis, RabbitMQ (incl. the
+#   management UI), Prometheus, Grafana and every microservice/metrics port
+#   stay on internal container networks. For admin access use an SSH tunnel
+#   or a reverse proxy with auth/TLS in front of Grafana — do not publish
+#   these ports directly.
+# - Terminate TLS at a reverse proxy in front of the gateway; set
+#   ALLOWED_ORIGINS to your real frontend origin(s).
+# - Passwords embedded in MONGODB_URI / RABBITMQ_URL / REDIS_URL must be
+#   URL-safe or percent-encoded.
+# - The backend network is not `internal: true` because payment-service and
+#   notification-service need outbound access (Razorpay/Stripe, SMTP/SMS).
+#   Nothing on it is published to the host.
+# =============================================================================
+
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+networks:
+  edge:
+    driver: bridge
+  backend:
+    driver: bridge
+  monitoring:
+    driver: bridge
+    internal: true
+
+volumes:
+  mongo_data:
+  redis_data:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:
+
+services:
+  mongodb:
+    image: mongo:6.0.16
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-mongo_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --eval "db.adminCommand(''ping'').ok" | grep -q 1',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.00'
+    logging: *default-logging
+    networks:
+      - backend
+
+  redis:
+    image: redis:7.2.5-alpine
+    restart: unless-stopped
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--requirepass',
+        '${REDIS_PASSWORD:?REDIS_PASSWORD is required}',
+      ]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  rabbitmq:
+    image: rabbitmq:3.12.14-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ecommerce}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS is required}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  prometheus:
+    image: prom/prometheus:v2.53.1
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:9090/-/healthy']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api/health | grep -q ok']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - monitoring
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    image: ecommerce/api-gateway:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - '${GATEWAY_PORT:-3000}:3000'
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - SERVICE_NAME=api-gateway
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      - CATALOG_SERVICE_URL=http://catalog-service:3002
+      - INVENTORY_SERVICE_URL=http://inventory-service:3003
+      - CART_SERVICE_URL=http://cart-service:3004
+      - ORDER_SERVICE_URL=http://order-service:3005
+      - PAYMENT_SERVICE_URL=http://payment-service:3006
+      - NOTIFICATION_SERVICE_URL=http://notification-service:3007
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required in production (comma-separated origins)}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+      cart-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/api-gateway/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - edge
+      - backend
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    image: ecommerce/auth-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3001'
+      - '4001' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - SERVICE_NAME=auth-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/auth_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/auth-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: services/catalog-service/Dockerfile
+    image: ecommerce/catalog-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3002'
+      - '4002' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - SERVICE_NAME=catalog-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/catalog_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/catalog-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: services/inventory-service/Dockerfile
+    image: ecommerce/inventory-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3003'
+      - '4003' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - SERVICE_NAME=inventory-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/inventory_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/inventory-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  cart-service:
+    build:
+      context: .
+      dockerfile: services/cart-service/Dockerfile
+    image: ecommerce/cart-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3004'
+      - '4004' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3004
+      - SERVICE_NAME=cart-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/cart_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+      - CATALOG_SERVICE_URL=http://catalog-service:3002
+      - INVENTORY_SERVICE_URL=http://inventory-service:3003
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/cart-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  order-service:
+    build:
+      context: .
+      dockerfile: services/order-service/Dockerfile
+    image: ecommerce/order-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3005'
+      - '4005' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3005
+      - SERVICE_NAME=order-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/order_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+      - CART_SERVICE_URL=http://cart-service:3004
+      - INVENTORY_SERVICE_URL=http://inventory-service:3003
+      - PAYMENT_SERVICE_URL=http://payment-service:3006
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/order-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: services/payment-service/Dockerfile
+    image: ecommerce/payment-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3006'
+      - '4006' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3006
+      - SERVICE_NAME=payment-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/payment_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:?RAZORPAY_KEY_ID is required}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:?RAZORPAY_KEY_SECRET is required}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:?RAZORPAY_WEBHOOK_SECRET is required}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY:-}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/payment-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    image: ecommerce/notification-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - '3007'
+      - '4007' # metrics
+    environment:
+      - NODE_ENV=production
+      - PORT=3007
+      - SERVICE_NAME=notification-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/notification_db?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:?SERVICE_API_KEY is required}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - EMAIL_FROM=${EMAIL_FROM:-E-commerce <noreply@example.com>}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - SMS_PROVIDER=${SMS_PROVIDER:-fonoster}
+      - FONOSTER_API_KEY=${FONOSTER_API_KEY:-}
+      - FONOSTER_API_SECRET=${FONOSTER_API_SECRET:-}
+      - FONOSTER_SENDER_ID=${FONOSTER_SENDER_ID:-}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
+      - TWILIO_FROM_NUMBER=${TWILIO_FROM_NUMBER:-}
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-}
+      - FIREBASE_CLIENT_EMAIL=${FIREBASE_CLIENT_EMAIL:-}
+      - FIREBASE_PRIVATE_KEY=${FIREBASE_PRIVATE_KEY:-}
+      - FIREBASE_SERVER_KEY=${FIREBASE_SERVER_KEY:-}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/notification-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - backend

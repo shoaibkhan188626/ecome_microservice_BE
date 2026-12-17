@@ -1,3 +1,26 @@
+# =============================================================================
+# DEVELOPMENT ONLY — docker-compose.yml
+#
+#   docker compose up --build -d
+#
+# Every published port is bound to 127.0.0.1 and every credential below has a
+# clearly-labelled dev-only default so the stack runs with zero setup.
+# NEVER use this file in production: use docker-compose.prod.yml, which has
+# no default secrets and publishes only the API gateway.
+# Override any value via a local .env file (see .env.example).
+#
+# Host ports: gateway 3000, auth 3001, catalog 3002, inventory 3003,
+# cart 3004, order 3005, payment 3006, notification 3007, Grafana 3008
+# (3001 is auth-service, so Grafana cannot use it), Prometheus 9090,
+# RabbitMQ 5672/15672, MongoDB 27017, Redis 6379. Metrics: service port + 1000.
+# =============================================================================
+
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 networks:
   ecommerce-network:
     driver: bridge
@@ -10,107 +33,191 @@ volumes:
   grafana_data:
 
 services:
-  # -------------------------------------------------------------------------
-  # INFRASTRUCTURE LAYER (The Backbone)
-  # -------------------------------------------------------------------------
-  
-  rabbitmq:
-    image: rabbitmq:3.12-management
-    container_name: ecommerce-rabbitmq
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-    environment:
-      RABBITMQ_DEFAULT_USER: admin
-      RABBITMQ_DEFAULT_PASS: admin123
-    healthcheck:
-      test: rabbitmq-diagnostics -q ping
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    networks:
-      - ecommerce-network
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-
   mongodb:
-    image: mongo:6.0
+    image: mongo:6.0.16
     container_name: ecommerce-mongodb
+    restart: unless-stopped
     ports:
-      - "27017:27017"
+      - '127.0.0.1:27017:27017'
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.00'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.2.5-alpine
     container_name: ecommerce-redis
+    restart: unless-stopped
     ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes
+      - '127.0.0.1:6379:6379'
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
-  # -------------------------------------------------------------------------
-  # MONITORING LAYER (Prometheus + Grafana)
-  # -------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.12.14-management
+    container_name: ecommerce-rabbitmq
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5672:5672'
+      - '127.0.0.1:15672:15672' # management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dev_rabbit}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-dev-only-rabbit-pass}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
+    networks:
+      - ecommerce-network
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v2.53.1
     container_name: ecommerce-prometheus
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - '127.0.0.1:9090:9090'
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/etc/prometheus/console_libraries'
-      - '--web.console.templates=/etc/prometheus/consoles'
-      - '--web.enable-lifecycle'
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:9090/-/healthy']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.1.0
     container_name: ecommerce-grafana
     restart: unless-stopped
     ports:
-      - "3001:3000"
+      - '127.0.0.1:${GRAFANA_PORT:-3008}:3000'
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin123
-      - GF_USERS_ALLOW_SIGN_UP=false
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-dev-only-grafana-pass}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
       - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api/health | grep -q ok']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
-  # -------------------------------------------------------------------------
-  # MICROSERVICES LAYER
-  # -------------------------------------------------------------------------
-
   api-gateway:
-    build: 
+    build:
       context: .
       dockerfile: services/api-gateway/Dockerfile
+    image: ecommerce/api-gateway:${IMAGE_TAG:-latest}
     container_name: api-gateway
+    restart: 'on-failure:3'
     ports:
-      - "3000:3000"
-      - "4000:4000"  # Metrics port
+      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:4000:4000' # metrics
     environment:
-      - PORT=3000
-      - METRICS_PORT=4000
       - NODE_ENV=development
-      - REDIS_URL=redis://ecommerce-redis:6379
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
+      - PORT=3000
+      - SERVICE_NAME=api-gateway
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
       - AUTH_SERVICE_URL=http://auth-service:3001
       - CATALOG_SERVICE_URL=http://catalog-service:3002
       - INVENTORY_SERVICE_URL=http://inventory-service:3003
@@ -118,160 +225,386 @@ services:
       - ORDER_SERVICE_URL=http://order-service:3005
       - PAYMENT_SERVICE_URL=http://payment-service:3006
       - NOTIFICATION_SERVICE_URL=http://notification-service:3007
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
     depends_on:
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      redis:
+      auth-service:
         condition: service_started
+      catalog-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+      cart-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/api-gateway/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   auth-service:
-    build: 
+    build:
       context: .
       dockerfile: services/auth-service/Dockerfile
+    image: ecommerce/auth-service:${IMAGE_TAG:-latest}
     container_name: auth-service
+    restart: 'on-failure:3'
     ports:
-      - "3001:3001"
-      - "4001:4001"  # Metrics port
+      - '127.0.0.1:3001:3001'
+      - '127.0.0.1:4001:4001' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3001
-      - METRICS_PORT=4001
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/auth_db
-      - REDIS_URL=redis://ecommerce-redis:6379
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
-      - JWT_SECRET=dev_secret_key_change_in_prod
-      - JWT_REFRESH_SECRET=dev_refresh_secret_change_in_prod
+      - SERVICE_NAME=auth-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/auth_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/auth-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   catalog-service:
-    build: 
+    build:
       context: .
       dockerfile: services/catalog-service/Dockerfile
+    image: ecommerce/catalog-service:${IMAGE_TAG:-latest}
     container_name: catalog-service
+    restart: 'on-failure:3'
     ports:
-      - "3002:3002"
-      - "4002:4002"  # Metrics port
+      - '127.0.0.1:3002:3002'
+      - '127.0.0.1:4002:4002' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3002
-      - METRICS_PORT=4002
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/catalog_db
-      - REDIS_URL=redis://ecommerce-redis:6379
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
+      - SERVICE_NAME=catalog-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/catalog_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/catalog-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   inventory-service:
-    build: 
+    build:
       context: .
       dockerfile: services/inventory-service/Dockerfile
+    image: ecommerce/inventory-service:${IMAGE_TAG:-latest}
     container_name: inventory-service
+    restart: 'on-failure:3'
     ports:
-      - "3003:3003"
-      - "4003:4003"  # Metrics port
+      - '127.0.0.1:3003:3003'
+      - '127.0.0.1:4003:4003' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3003
-      - METRICS_PORT=4003
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/inventory_db
-      - REDIS_URL=redis://ecommerce-redis:6379
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
+      - SERVICE_NAME=inventory-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/inventory_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
     depends_on:
-      - mongodb
-      - redis
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/inventory-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   cart-service:
-    build: 
+    build:
       context: .
       dockerfile: services/cart-service/Dockerfile
+    image: ecommerce/cart-service:${IMAGE_TAG:-latest}
     container_name: cart-service
+    restart: 'on-failure:3'
     ports:
-      - "3004:3004"
-      - "4004:4004"  # Metrics port
+      - '127.0.0.1:3004:3004'
+      - '127.0.0.1:4004:4004' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3004
-      - METRICS_PORT=4004
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/cart_db
-      - REDIS_URL=redis://ecommerce-redis:6379
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
+      - SERVICE_NAME=cart-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/cart_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
       - CATALOG_SERVICE_URL=http://catalog-service:3002
       - INVENTORY_SERVICE_URL=http://inventory-service:3003
     depends_on:
-      - mongodb
-      - redis
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/cart-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   order-service:
-    build: 
+    build:
       context: .
       dockerfile: services/order-service/Dockerfile
+    image: ecommerce/order-service:${IMAGE_TAG:-latest}
     container_name: order-service
+    restart: 'on-failure:3'
     ports:
-      - "3005:3005"
-      - "4005:4005"  # Metrics port
+      - '127.0.0.1:3005:3005'
+      - '127.0.0.1:4005:4005' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3005
-      - METRICS_PORT=4005
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/order_db
-      - REDIS_URL=redis://ecommerce-redis:6379
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
+      - SERVICE_NAME=order-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/order_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
       - CART_SERVICE_URL=http://cart-service:3004
       - INVENTORY_SERVICE_URL=http://inventory-service:3003
       - PAYMENT_SERVICE_URL=http://payment-service:3006
     depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/order-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   payment-service:
-    build: 
+    build:
       context: .
       dockerfile: services/payment-service/Dockerfile
+    image: ecommerce/payment-service:${IMAGE_TAG:-latest}
     container_name: payment-service
+    restart: 'on-failure:3'
     ports:
-      - "3006:3006"
-      - "4006:4006"  # Metrics port
+      - '127.0.0.1:3006:3006'
+      - '127.0.0.1:4006:4006' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3006
-      - METRICS_PORT=4006
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/payment_db
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
-      - RAZORPAY_KEY_ID=rzp_test_mock
-      - RAZORPAY_KEY_SECRET=mock_secret
-      - STRIPE_SECRET_KEY=sk_test_mock
+      - SERVICE_NAME=payment-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/payment_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-rzp_test_dev_placeholder}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-dev-only-razorpay-secret}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-dev-only-razorpay-webhook-secret}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY:-}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
     depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/payment-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
 
   notification-service:
-    build: 
+    build:
       context: .
       dockerfile: services/notification-service/Dockerfile
+    image: ecommerce/notification-service:${IMAGE_TAG:-latest}
     container_name: notification-service
+    restart: 'on-failure:3'
     ports:
-      - "3007:3007"
-      - "4007:4007"  # Metrics port
+      - '127.0.0.1:3007:3007'
+      - '127.0.0.1:4007:4007' # metrics
     environment:
+      - NODE_ENV=development
       - PORT=3007
-      - METRICS_PORT=4007
-      - MONGODB_URI=mongodb://ecommerce-mongodb:27017/notification_db
-      - RABBITMQ_URL=amqp://admin:admin123@ecommerce-rabbitmq:5672
-      - EMAIL_HOST=smtp.ethereal.email
-      - EMAIL_PORT=587
-      - EMAIL_USER=mock_user
-      - EMAIL_PASS=mock_pass
+      - SERVICE_NAME=notification-service
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MONGODB_URI=mongodb://mongodb:27017/notification_db
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-dev_rabbit}:${RABBITMQ_PASS:-dev-only-rabbit-pass}@rabbitmq:5672
+      - JWT_SECRET=${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-dev-only-jwt-refresh-secret-change-me}
+      - SERVICE_API_KEY=${SERVICE_API_KEY:-dev-only-service-api-key-change-me}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - EMAIL_FROM=${EMAIL_FROM:-E-commerce <noreply@example.com>}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - SMS_PROVIDER=${SMS_PROVIDER:-fonoster}
+      - FONOSTER_API_KEY=${FONOSTER_API_KEY:-}
+      - FONOSTER_API_SECRET=${FONOSTER_API_SECRET:-}
+      - FONOSTER_SENDER_ID=${FONOSTER_SENDER_ID:-}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
+      - TWILIO_FROM_NUMBER=${TWILIO_FROM_NUMBER:-}
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-}
+      - FIREBASE_CLIENT_EMAIL=${FIREBASE_CLIENT_EMAIL:-}
+      - FIREBASE_PRIVATE_KEY=${FIREBASE_PRIVATE_KEY:-}
+      - FIREBASE_SERVER_KEY=${FIREBASE_SERVER_KEY:-}
     depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/services/notification-service/logs:size=64m,mode=1777 # winston file transport (production)
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.50'
+    logging: *default-logging
     networks:
       - ecommerce-network
