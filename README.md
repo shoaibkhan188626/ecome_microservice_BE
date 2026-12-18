@@ -1,6 +1,8 @@
 # eCom_BE — Production-Grade E‑Commerce Microservices (Monorepo)
 
-eCom_BE is a modular backend for e‑commerce built as independent Node.js microservices in a single repository. It is designed for scalability, resiliency, and developer productivity with clear boundaries between domains, shared tooling, and Docker‑based orchestration.
+eCom_BE is a **single-store, white-label** e-commerce backend built as independent Node.js microservices in a single repository. It is designed for scalability, resiliency, and developer productivity with clear boundaries between domains, shared tooling, and Docker‑based orchestration.
+
+Scope, honestly: one storefront with admin/customer roles, catalog, inventory, cart, orders, Razorpay/Stripe payments and notifications. It is **not** a multi-vendor marketplace yet — there is no vendor onboarding, KYC or payout system, and the docs make no such claim.
 
 ## Features
 
@@ -77,6 +79,44 @@ MongoDB, Redis, RabbitMQ, Prometheus, Grafana and all service/metrics ports
 stay on internal container networks. Terminate TLS at a reverse proxy in
 front of the gateway and set `ALLOWED_ORIGINS` to your frontend origin(s).
 
+## Verified checkout flow
+
+The full purchase path is exercised by scripts in `tests/e2e/` against the
+running stack — register, cart, order with inventory reservation, mock
+payment capture, order confirmation with inventory commit, plus the failure
+cases (insufficient stock, uncaptured payment, duplicate confirmation).
+
+Development stack, from a clean checkout:
+
+```bash
+# .env: PAYMENT_MOCK_MODE=true (development only; ignored in production)
+docker compose up --build -d
+pnpm smoke:health        # 8/8 services healthy
+
+# Create the first admin (public registration only creates customers).
+# Idempotent: rerunning promotes/activates, never resets the password.
+docker compose exec \
+  -e SEED_ADMIN_EMAIL=admin@example.com \
+  -e SEED_ADMIN_PASSWORD='<choose-a-strong-password>' \
+  auth-service node src/scripts/seed-admin.js
+
+# Seed a demo category/product/inventory (idempotent, stock left unchanged
+# on rerun), then prove checkout end to end:
+SEED_ADMIN_EMAIL=admin@example.com SEED_ADMIN_PASSWORD='<same-password>' pnpm seed:catalog
+SEED_ADMIN_EMAIL=admin@example.com SEED_ADMIN_PASSWORD='<same-password>' pnpm e2e:checkout
+SEED_ADMIN_EMAIL=admin@example.com SEED_ADMIN_PASSWORD='<same-password>' pnpm e2e:failures
+```
+
+Expected: `CHECKOUT E2E PASS` (order confirmed/paid, stock decremented) and
+`CHECKOUT FAILURE CASES PASS` (409 insufficient stock, 402 uncaptured
+payment with reservation released on cancel, 400 duplicate confirmation).
+
+MongoDB runs as a single-node replica set (`rs0`) in both Compose files
+because order creation/payment use real MongoDB transactions. Production
+adds keyfile internal authentication (`MONGO_REPLICA_KEY`, see
+`.env.example`); a standalone MongoDB would pass health checks but reject
+every order.
+
 ### Without Docker
 
 ```bash
@@ -134,6 +174,12 @@ validation of both Compose files, and a Docker build for every service.
 - Payment: [services/payment-service/README.md](services/payment-service/README.md)
 - Notification: [services/notification-service/README.md](services/notification-service/README.md)
 
+## Operations
+
+Day-to-day running — health checks, logs, MongoDB backup/restore, common
+incidents, secret rotation and scaling notes — is in
+[docs/runbooks/operations.md](docs/runbooks/operations.md).
+
 ## License
 
-- MIT
+- MIT — see [LICENSE](LICENSE)
