@@ -48,7 +48,10 @@
     "smoke:health": "node tests/e2e/health-check.mjs",
     "seed:catalog": "node tests/e2e/seed-catalog.mjs",
     "e2e:checkout": "node tests/e2e/checkout-e2e.mjs",
-    "e2e:failures": "node tests/e2e/checkout-failures.mjs"
+    "e2e:failures": "node tests/e2e/checkout-failures.mjs",
+    "e2e:webhook": "node tests/e2e/webhook-duplicate.mjs",
+    "docs:openapi": "node scripts/generate-openapi.mjs",
+    "docs:openapi:check": "node scripts/generate-openapi.mjs --check"
   },
   "lint-staged": {
     "*.{js,jsx}": [

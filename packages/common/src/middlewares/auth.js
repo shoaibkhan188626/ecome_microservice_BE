@@ -119,6 +119,7 @@ export function parseAuth(req, env = process.env) {
           email: decoded.email,
           role: String(decoded.role || 'customer').toLowerCase(),
           permissions: Array.isArray(decoded.permissions) ? decoded.permissions : [],
+          tenantId: decoded.tenantId ? String(decoded.tenantId) : null,
         };
       } catch {
         result.invalidCredential = true;
@@ -135,6 +136,9 @@ function deny(res, statusCode, code, message) {
 
 function attach(req, parsed) {
   req.user = parsed.user;
+  // Tenant context (ADR 0002): JWT claim wins; gateway-forwarded
+  // x-tenant-id covers anonymous storefront browsing.
+  req.tenantId = parsed.user?.tenantId || req.headers?.['x-tenant-id'] || null;
   req.isService = parsed.isService;
   req.authType = parsed.isService ? 'service' : parsed.user ? 'user' : null;
 }
@@ -225,6 +229,9 @@ export function requireRoles(...roles) {
 
 /** Admin (or super_admin) user only — service key is NOT sufficient. */
 export const requireAdmin = [authenticate(), requireRoles(...ADMIN_ROLES)];
+
+/** Admin or approved vendor user. Ownership is enforced in controllers. */
+export const requireAdminOrVendor = [authenticate(), requireRoles(...ADMIN_ROLES, 'vendor')];
 
 /** Admin user or internal service caller. */
 export const requireAdminOrService = [

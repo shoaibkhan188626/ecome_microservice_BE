@@ -6,6 +6,13 @@ import config from '../../config/index.js';
 
 const logger = createLogger('catalog-service', config.logLevel, config.isProduction);
 
+// Tenant scoping (ADR 0002): tenantId undefined = unscoped (platform
+// admin/internal), null = default tenant, string = that tenant only.
+function applyTenantScope(query, tenantId) {
+  if (tenantId !== undefined) query.tenantId = tenantId;
+  return query;
+}
+
 class ProductService {
   async create(data) {
     try {
@@ -29,6 +36,8 @@ class ProductService {
         metaTitle,
         metaDescription,
         metaKeywords,
+        vendor,
+        tenantId,
       } = data;
 
       const categoryDoc = await Category.findById(category);
@@ -36,7 +45,7 @@ class ProductService {
         throw new Error('Invalid or inactive category');
       }
 
-      const existingProduct = await Product.findOne({ sku });
+      const existingProduct = await Product.findOne({ sku, tenantId: tenantId ?? null });
       if (existingProduct) {
         throw new Error('SKU already exists');
       }
@@ -62,6 +71,8 @@ class ProductService {
         metaDescription,
         metaKeywords: metaKeywords || [],
         status: 'draft',
+        vendor: vendor || null,
+        tenantId: tenantId ?? null,
       });
 
       await product.save();
@@ -77,9 +88,9 @@ class ProductService {
     }
   }
 
-  async getById(productId, includeInactive = false) {
+  async getById(productId, includeInactive = false, tenantId = undefined) {
     try {
-      const query = { _id: productId };
+      const query = applyTenantScope({ _id: productId }, tenantId);
       if (!includeInactive) {
         query.isActive = true;
         query.status = 'active';
@@ -102,13 +113,18 @@ class ProductService {
     }
   }
 
-  async getBySlug(slug) {
+  async getBySlug(slug, tenantId = null) {
     try {
-      const product = await Product.findOne({
-        slug,
-        isActive: true,
-        status: 'active',
-      })
+      const product = await Product.findOne(
+        applyTenantScope(
+          {
+            slug,
+            isActive: true,
+            status: 'active',
+          },
+          tenantId,
+        ),
+      )
         .populate('category', 'name slug path')
         .populate('relatedProducts', 'name slug basePrice salePrice images');
 
@@ -136,13 +152,17 @@ class ProductService {
         maxPrice,
         brand,
         attributes = {},
+        tenantId = null,
       } = options;
 
-      const query = {
-        category: categoryId,
-        isActive: true,
-        status: 'active',
-      };
+      const query = applyTenantScope(
+        {
+          category: categoryId,
+          isActive: true,
+          status: 'active',
+        },
+        tenantId,
+      );
 
       if (minPrice || maxPrice) {
         query.basePrice = {};
@@ -182,9 +202,9 @@ class ProductService {
     }
   }
 
-  async getFeatured(limit = 10) {
+  async getFeatured(limit = 10, tenantId = null) {
     try {
-      return await Product.findFeatured(limit);
+      return await Product.findFeatured(limit, tenantId);
     } catch (error) {
       logger.error('Get featured products error:', error);
       throw error;
@@ -193,13 +213,16 @@ class ProductService {
 
   async search(query, options = {}) {
     try {
-      const { page = 1, limit = 20, category, minPrice, maxPrice } = options;
+      const { page = 1, limit = 20, category, minPrice, maxPrice, tenantId = null } = options;
 
-      const searchQuery = {
-        $text: { $search: query },
-        isActive: true,
-        status: 'active',
-      };
+      const searchQuery = applyTenantScope(
+        {
+          $text: { $search: query },
+          isActive: true,
+          status: 'active',
+        },
+        tenantId,
+      );
 
       if (category) {
         searchQuery.category = category;
@@ -329,9 +352,10 @@ class ProductService {
         status,
         category,
         search,
+        tenantId,
       } = options;
 
-      const query = {};
+      const query = applyTenantScope({}, tenantId);
 
       if (status) query.status = status;
       if (category) query.category = category;

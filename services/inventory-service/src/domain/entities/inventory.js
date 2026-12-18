@@ -18,9 +18,17 @@ import mongoose from 'mongoose';
 
 const inventorySchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     productId: {
       type: mongoose.Schema.Types.ObjectId,
       required: true,
+      index: true,
+    },
+
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
       index: true,
     },
 
@@ -33,7 +41,7 @@ const inventorySchema = new mongoose.Schema(
     sku: {
       type: String,
       required: [true, 'SKU is required'],
-      unique: true,
+
       uppercase: true,
       index: true,
     },
@@ -302,6 +310,8 @@ inventorySchema.statics.adjustStock = async function (sku, quantity, _reason = '
     new: true,
   });
 };
+
+inventorySchema.index({ tenantId: 1, sku: 1 }, { unique: true });
 
 const Inventory = mongoose.model('Inventory', inventorySchema);
 

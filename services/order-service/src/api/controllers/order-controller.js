@@ -61,6 +61,7 @@ class OrderController {
           billingAddress,
           paymentMethod,
           shippingMethod,
+          tenantId: req.tenantId ?? null,
           token: req.headers.authorization?.split(' ')[1],
         },
         idempotencyKey,
@@ -181,6 +182,7 @@ class OrderController {
       }
 
       const options = {
+        tenantId: req.tenantId ?? undefined,
         status: req.query.status,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
@@ -211,6 +213,7 @@ class OrderController {
   async getAllOrders(req, res) {
     try {
       const options = {
+        tenantId: req.tenantId ?? undefined,
         status: req.query.status,
         paymentStatus: req.query.paymentStatus,
         page: parseInt(req.query.page) || 1,

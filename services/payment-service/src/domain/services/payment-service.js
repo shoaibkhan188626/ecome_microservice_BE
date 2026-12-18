@@ -32,7 +32,16 @@ export class PaymentService {
   /**
    * Create a Payment intent for an order
    */
-  async createPayment({ orderId, userId, amount, currency, provider, idempotencyKey, metadata }) {
+  async createPayment({
+    orderId,
+    userId,
+    amount,
+    currency,
+    provider,
+    idempotencyKey,
+    metadata,
+    tenantId = null,
+  }) {
     // Idempotency check
     if (idempotencyKey) {
       const existing = await this.paymentModel.findOne({ idempotencyKey });
@@ -63,6 +72,7 @@ export class PaymentService {
 
     // Persist in DB
     const payment = new this.paymentModel({
+      tenantId,
       orderId,
       userId,
       amount: providerResult.amount,
@@ -229,7 +239,7 @@ export class PaymentService {
    * Handle Razorpay webhook
    */
   async handleRazorpayWebhook(rawBody, headers) {
-    const gateway = this.razorpayGateway;
+    const gateway = this.getGateway('razorpay');
     const result = await gateway.handleWebhook(rawBody, headers);
 
     // Find payment by providerOrderId or providerPaymentId
@@ -265,7 +275,7 @@ export class PaymentService {
    * Handle Stripe webhook
    */
   async handleStripeWebhook(rawBody, headers) {
-    const gateway = this.stripeGateway;
+    const gateway = this.getGateway('stripe');
     const result = await gateway.handleWebhook(rawBody, headers);
 
     let payment = await this.paymentModel.findOne({

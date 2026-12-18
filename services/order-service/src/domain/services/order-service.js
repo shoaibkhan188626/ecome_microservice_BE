@@ -1,3 +1,4 @@
+import { splitOrderByVendor } from './vendor-split.js';
 import Order from '../entities/order.js';
 import {
   OrderStates,
@@ -121,6 +122,7 @@ class OrderService {
               userId,
               items: cart.items.map((item) => ({
                 productId: item.productId,
+                vendorId: item.vendorId || null,
                 variantId: item.variantId,
                 sku: item.sku,
                 name: item.name,
@@ -129,6 +131,8 @@ class OrderService {
                 image: item.image,
                 attributes: item.attributes,
               })),
+              vendorOrders: splitOrderByVendor(cart.items),
+              tenantId: orderData.tenantId ?? cart.tenantId ?? null,
               subtotal,
               tax,
               shippingCost,
@@ -319,10 +323,34 @@ class OrderService {
         await this.releaseInventoryReservations(order.reservationId, order.items);
       }
 
-      // Refund if payment was made (outside transaction - external service)
+      // Refund if payment was made. Fail closed: if the refund does
+      // not succeed, the order is NOT cancelled and stock is untouched,
+      // so money and order state can never silently diverge.
+      let refund = null;
       if (order.paymentStatus === 'paid') {
-        // TODO: Call Payment Service to process refund
-        logger.info(`Refund initiated for order: ${order.orderNumber}`);
+        if (!order.paymentId) {
+          throw new AppError('Paid order has no paymentId; cannot refund safely', 409);
+        }
+        try {
+          const response = await this.paymentService.post(
+            `/api/payments/${order.paymentId}/refund`,
+            { reason: reason || 'Order cancelled' },
+          );
+          refund = response?.data?.refund || response?.refund || null;
+          if (!refund?.id) throw new Error('Refund response missing refund id');
+        } catch (err) {
+          logger.error('Refund failed; order not cancelled:', err);
+          throw new AppError(`Refund failed, order not cancelled: ${err.message}`, 502);
+        }
+        // Restock committed items back into inventory.
+        for (const item of order.items) {
+          await this.inventoryService.post('/api/inventory/restock', {
+            sku: item.sku,
+            quantity: item.quantity,
+            reason: `Order ${order.orderNumber} cancelled after payment`,
+          });
+        }
+        logger.info(`Refund processed for order: ${order.orderNumber}`);
       }
 
       // Update order in transaction with outbox event
@@ -331,6 +359,11 @@ class OrderService {
           const newState = getNextState(order.status, OrderEvents.CANCEL_ORDER);
           order.transitionTo(newState, OrderEvents.CANCEL_ORDER, performedBy, reason);
           order.cancelledAt = new Date();
+          if (refund) {
+            order.paymentStatus = 'refunded';
+            order.refundId = refund.id;
+            order.refundedAt = new Date();
+          }
           order.cancellationReason = reason;
 
           await order.save({ session });
@@ -453,9 +486,17 @@ class OrderService {
    */
   async getUserOrders(userId, options = {}) {
     try {
-      const { status, page = 1, limit = 20, sort = 'createdAt', order = 'desc' } = options;
+      const {
+        status,
+        page = 1,
+        limit = 20,
+        sort = 'createdAt',
+        order = 'desc',
+        tenantId,
+      } = options;
 
       const query = { userId };
+      if (tenantId !== undefined) query.tenantId = tenantId;
 
       if (status) {
         query.status = status;
@@ -499,9 +540,11 @@ class OrderService {
         sort = 'createdAt',
         order = 'desc',
         search,
+        tenantId,
       } = options;
 
       const query = {};
+      if (tenantId !== undefined) query.tenantId = tenantId;
 
       if (status) {
         query.status = status;

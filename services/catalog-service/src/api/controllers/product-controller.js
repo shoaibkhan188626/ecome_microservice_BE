@@ -7,7 +7,17 @@ const logger = createLogger('catalog-service', config.logLevel, config.isProduct
 class ProductController {
   async create(req, res) {
     try {
-      const product = await productService.create(req.body);
+      const body = { ...req.body };
+      if (req.user?.role === 'vendor') {
+        // Vendors own what they create and cannot self-publish:
+        // ownership is forced from the token, status stays draft
+        // until an admin publishes.
+        body.vendor = req.user.id;
+        delete body.status;
+      }
+      // Tenant stamped from context (ADR 0002), never trusted from body.
+      body.tenantId = req.tenantId ?? null;
+      const product = await productService.create(body);
       return ResponseHandler.success(res, product, 201);
     } catch (error) {
       logger.error('Create product controller error:', error);
@@ -23,7 +33,13 @@ class ProductController {
 
   async getById(req, res) {
     try {
-      const product = await productService.getById(req.params.id);
+      // Internal service calls (cart/order) are tenant-agnostic: they
+      // already validated the product in the caller's tenant context.
+      const product = await productService.getById(
+        req.params.id,
+        false,
+        req.isService ? undefined : (req.tenantId ?? null),
+      );
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Get product controller error:', error);
@@ -33,7 +49,7 @@ class ProductController {
 
   async getBySlug(req, res) {
     try {
-      const product = await productService.getBySlug(req.params.slug);
+      const product = await productService.getBySlug(req.params.slug, req.tenantId ?? null);
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Get product by slug error:', error);
@@ -44,6 +60,7 @@ class ProductController {
   async getByCategory(req, res) {
     try {
       const options = {
+        tenantId: req.tenantId ?? null,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
         sort: req.query.sort || 'createdAt',
@@ -70,7 +87,7 @@ class ProductController {
   async getFeatured(req, res) {
     try {
       const limit = parseInt(req.query.limit) || 10;
-      const products = await productService.getFeatured(limit);
+      const products = await productService.getFeatured(limit, req.tenantId ?? null);
       return ResponseHandler.success(res, products);
     } catch (error) {
       logger.error('Get featured products error:', error);
@@ -89,6 +106,7 @@ class ProductController {
       }
 
       const options = {
+        tenantId: req.tenantId ?? null,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
         category: req.query.category,
@@ -112,7 +130,21 @@ class ProductController {
 
   async update(req, res) {
     try {
-      const product = await productService.update(req.params.id, req.body);
+      const body = { ...req.body };
+      if (req.user?.role === 'vendor') {
+        const existing = await productService.getById(req.params.id);
+        if (String(existing.vendor || '') !== String(req.user.id)) {
+          return ResponseHandler.error(
+            res,
+            'FORBIDDEN',
+            'Vendors can only update their own products',
+            403,
+          );
+        }
+        delete body.vendor;
+        delete body.status;
+      }
+      const product = await productService.update(req.params.id, body);
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Update product controller error:', error);
@@ -133,6 +165,7 @@ class ProductController {
   async getAll(req, res) {
     try {
       const options = {
+        tenantId: req.tenantId ?? undefined,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
         sort: req.query.sort || 'createdAt',

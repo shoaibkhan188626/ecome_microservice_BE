@@ -1,0 +1,986 @@
+openapi: 3.0.3
+info:
+  title: E-commerce Microservices Backend API
+  version: 1.0.0
+  description: >
+    Generated from the Express route files by scripts/generate-openapi.mjs.
+    Do not edit by hand. All client traffic goes through the API gateway.
+    Responses use the envelope { success, data, error, metadata }.
+servers:
+  - url: http://localhost:3000
+    description: Local gateway
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceKey:
+      type: apiKey
+      in: header
+      name: x-service-key
+paths:
+  /api/auth/change-password:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/change-password (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/login:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/login (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/logout (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/logout-all:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/logout-all (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/me:
+    get:
+      tags: [auth]
+      summary: GET /api/auth/me (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/profile:
+    put:
+      tags: [auth]
+      summary: PUT /api/auth/profile (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/refresh:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/refresh (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/auth/register:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/register (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/auth/tenants:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/tenants (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+    get:
+      tags: [auth]
+      summary: GET /api/auth/tenants (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/tenants/resolve/{slug}:
+    get:
+      tags: [auth]
+      summary: GET /api/auth/tenants/resolve/{slug} (public)
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/auth/tenants/{tenantId}/status:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/tenants/{tenantId}/status (authenticated user)
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/vendors:
+    get:
+      tags: [auth]
+      summary: GET /api/auth/vendors (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/vendors/apply:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/vendors/apply (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/vendors/me:
+    get:
+      tags: [auth]
+      summary: GET /api/auth/vendors/me (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/vendors/{vendorId}/approve:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/vendors/{vendorId}/approve (authenticated user)
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/vendors/{vendorId}/reject:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/vendors/{vendorId}/reject (authenticated user)
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/auth/vendors/{vendorId}/suspend:
+    post:
+      tags: [auth]
+      summary: POST /api/auth/vendors/{vendorId}/suspend (authenticated user)
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/cart:
+    get:
+      tags: [cart]
+      summary: GET /api/cart (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    delete:
+      tags: [cart]
+      summary: DELETE /api/cart (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/cart/count:
+    get:
+      tags: [cart]
+      summary: GET /api/cart/count (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/cart/items:
+    post:
+      tags: [cart]
+      summary: POST /api/cart/items (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/cart/items/{productId}:
+    put:
+      tags: [cart]
+      summary: PUT /api/cart/items/{productId} (public)
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    delete:
+      tags: [cart]
+      summary: DELETE /api/cart/items/{productId} (public)
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/cart/merge:
+    post:
+      tags: [cart]
+      summary: POST /api/cart/merge (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/cart/validate:
+    post:
+      tags: [cart]
+      summary: POST /api/cart/validate (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/categories:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    post:
+      tags: [catalog-categories]
+      summary: POST /api/categories (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/categories/roots:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories/roots (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/categories/slug/{slug}:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories/slug/{slug} (public)
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/categories/tree:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories/tree (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/categories/{id}:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories/{id} (public)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    put:
+      tags: [catalog-categories]
+      summary: PUT /api/categories/{id} (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+    delete:
+      tags: [catalog-categories]
+      summary: DELETE /api/categories/{id} (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/categories/{id}/breadcrumbs:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories/{id}/breadcrumbs (public)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/categories/{id}/children:
+    get:
+      tags: [catalog-categories]
+      summary: GET /api/categories/{id}/children (public)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/inventory:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory (admin or vendor)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/adjust:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory/adjust (admin or vendor)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/check:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory/check (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/inventory/commit:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory/commit (admin or service key)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/low-stock:
+    get:
+      tags: [inventory]
+      summary: GET /api/inventory/low-stock (admin or vendor)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/product/{productId}:
+    get:
+      tags: [inventory]
+      summary: GET /api/inventory/product/{productId} (admin)
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/release:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory/release (admin or service key)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/reserve:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory/reserve (admin or service key)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/restock:
+    post:
+      tags: [inventory]
+      summary: POST /api/inventory/restock (admin or service key)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/{productId}/movements:
+    get:
+      tags: [inventory]
+      summary: GET /api/inventory/{productId}/movements (admin)
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/{sku}:
+    get:
+      tags: [inventory]
+      summary: GET /api/inventory/{sku} (admin or vendor)
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/inventory/{sku}/settings:
+    put:
+      tags: [inventory]
+      summary: PUT /api/inventory/{sku}/settings (admin)
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/notifications/my:
+    get:
+      tags: [notifications]
+      summary: GET /api/notifications/my (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/notifications/retry-failed:
+    post:
+      tags: [notifications]
+      summary: POST /api/notifications/retry-failed (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/notifications/send:
+    post:
+      tags: [notifications]
+      summary: POST /api/notifications/send (authenticated user)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/notifications/{id}/read:
+    patch:
+      tags: [notifications]
+      summary: PATCH /api/notifications/{id}/read (authenticated user)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/orders:
+    post:
+      tags: [orders]
+      summary: POST /api/orders (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    get:
+      tags: [orders]
+      summary: GET /api/orders (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/orders/my-orders:
+    get:
+      tags: [orders]
+      summary: GET /api/orders/my-orders (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/orders/number/{orderNumber}:
+    get:
+      tags: [orders]
+      summary: GET /api/orders/number/{orderNumber} (public)
+      parameters:
+        - name: orderNumber
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/orders/{orderId}:
+    get:
+      tags: [orders]
+      summary: GET /api/orders/{orderId} (public)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/orders/{orderId}/cancel:
+    post:
+      tags: [orders]
+      summary: POST /api/orders/{orderId}/cancel (public)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/orders/{orderId}/deliver:
+    post:
+      tags: [orders]
+      summary: POST /api/orders/{orderId}/deliver (admin)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/orders/{orderId}/history:
+    get:
+      tags: [orders]
+      summary: GET /api/orders/{orderId}/history (public)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/orders/{orderId}/payment:
+    post:
+      tags: [orders]
+      summary: POST /api/orders/{orderId}/payment (public)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/orders/{orderId}/process:
+    post:
+      tags: [orders]
+      summary: POST /api/orders/{orderId}/process (admin)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/orders/{orderId}/ship:
+    post:
+      tags: [orders]
+      summary: POST /api/orders/{orderId}/ship (admin)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments:
+    post:
+      tags: [payments]
+      summary: POST /api/payments (authenticated user or service key)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/payments/methods:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/methods (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/payments/order/{orderId}:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/order/{orderId} (authenticated user or service key)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/payments/payouts:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/payouts (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+    get:
+      tags: [payments]
+      summary: GET /api/payments/payouts (admin or vendor)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/payouts/{payoutId}/mark-paid:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/payouts/{payoutId}/mark-paid (admin)
+      parameters:
+        - name: payoutId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/user/{userId}:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/user/{userId} (authenticated user or service key)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/payments/webhooks/list:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/webhooks/list (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/webhooks/razorpay:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/webhooks/razorpay (provider signature)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/payments/webhooks/status/{eventId}:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/webhooks/status/{eventId} (admin)
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/webhooks/stripe:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/webhooks/stripe (provider signature)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/payments/{paymentId}:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/{paymentId} (authenticated user or service key)
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/payments/{paymentId}/capture:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/{paymentId}/capture (admin or service key)
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/{paymentId}/refund:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/{paymentId}/refund (admin or service key)
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/{paymentId}/status:
+    get:
+      tags: [payments]
+      summary: GET /api/payments/{paymentId}/status (authenticated user or service key)
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+  /api/products:
+    get:
+      tags: [catalog-products]
+      summary: GET /api/products (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    post:
+      tags: [catalog-products]
+      summary: POST /api/products (admin or vendor)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/products/featured:
+    get:
+      tags: [catalog-products]
+      summary: GET /api/products/featured (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/products/search:
+    get:
+      tags: [catalog-products]
+      summary: GET /api/products/search (public)
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/products/slug/{slug}:
+    get:
+      tags: [catalog-products]
+      summary: GET /api/products/slug/{slug} (public)
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+  /api/products/{id}:
+    get:
+      tags: [catalog-products]
+      summary: GET /api/products/{id} (public)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+    put:
+      tags: [catalog-products]
+      summary: PUT /api/products/{id} (admin or vendor)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+    delete:
+      tags: [catalog-products]
+      summary: DELETE /api/products/{id} (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }

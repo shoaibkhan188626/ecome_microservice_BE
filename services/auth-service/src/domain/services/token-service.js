@@ -15,6 +15,7 @@ class TokenService {
       sub: user._id.toString(),
       email: user.email,
       role: user.role,
+      tenantId: user.tenantId ? user.tenantId.toString() : null,
       permissions: config.permissions[user.role] || [],
       jti: randomUUID(),
     };

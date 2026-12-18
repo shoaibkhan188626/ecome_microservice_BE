@@ -3,6 +3,8 @@ import slugify from 'slugify';
 
 const productSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     name: {
       type: String,
       required: [true, 'Product name is required'],
@@ -12,7 +14,7 @@ const productSchema = new mongoose.Schema(
     },
     slug: {
       type: String,
-      unique: true,
+
       lowercase: true,
       index: true,
     },
@@ -58,7 +60,7 @@ const productSchema = new mongoose.Schema(
     sku: {
       type: String,
       required: [true, 'SKU is required'],
-      unique: true,
+
       uppercase: true,
       index: true,
     },
@@ -361,8 +363,9 @@ productSchema.statics.findByAttribute = function (attributeName, attributeValue)
  * @param {Number} limit - Number of products to return
  * @returns {Promise<Array>} featured products
  */
-productSchema.statics.findFeatured = function (limit = 10) {
+productSchema.statics.findFeatured = function (limit = 10, tenantId = null) {
   return this.find({
+    tenantId,
     isFeatured: true,
     isActive: true,
     status: 'active',
@@ -421,5 +424,9 @@ productSchema.methods.adjustStock = async function (quantity) {
   await this.save();
 };
 
+productSchema.index({ tenantId: 1, slug: 1 }, { unique: true });
+productSchema.index({ tenantId: 1, sku: 1 }, { unique: true });
+
 const Product = mongoose.model('Product', productSchema);
+
 export default Product;

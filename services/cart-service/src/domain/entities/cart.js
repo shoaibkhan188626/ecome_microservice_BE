@@ -20,6 +20,11 @@ const cartItemSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+      index: true,
+    },
     variantId: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,
@@ -65,6 +70,8 @@ const cartItemSchema = new mongoose.Schema(
 
 const cartSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       required: true,

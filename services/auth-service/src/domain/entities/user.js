@@ -15,10 +15,12 @@ import config from '../../config/index.js';
 
 const userSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true,
+
       lowercase: true,
       trim: true,
       index: true, // O(log n) lookup
@@ -214,6 +216,8 @@ userSchema.statics.findByEmail = function (email) {
 userSchema.statics.findByIdLean = function (id) {
   return this.findById(id).lean();
 };
+
+userSchema.index({ tenantId: 1, email: 1 }, { unique: true });
 
 const User = mongoose.model('User', userSchema);
 
