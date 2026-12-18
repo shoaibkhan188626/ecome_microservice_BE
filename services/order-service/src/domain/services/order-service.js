@@ -16,6 +16,7 @@ import {
 import config from '../../config/index.js';
 import { fetchAndVerifyPayment } from './payment-verification.js';
 import Coupon, { validateCoupon } from '../entities/coupon.js';
+import { calculateShipping } from './shipping.js';
 
 const logger = createLogger('order-service', config.logLevel, config.isProduction);
 
@@ -128,7 +129,7 @@ class OrderService {
             const subtotal = cart.total;
             const discount = couponDiscount;
             const tax = this.calculateTax(subtotal - discount);
-            const shippingCost = this.calculateShipping(shippingMethod, shippingAddress);
+            const shippingCost = calculateShipping(shippingMethod, subtotal - discount);
             const total = subtotal - discount + tax + shippingCost;
 
             // Create order (within transaction)
@@ -487,16 +488,6 @@ class OrderService {
   calculateTax(subtotal) {
     const taxRate = 0.1;
     return Math.round(subtotal * taxRate * 100) / 100;
-  }
-
-  calculateShipping(method, _address) {
-    const rates = {
-      standard: 5.0,
-      express: 15.0,
-      overnight: 30.0,
-    };
-
-    return rates[method] || rates.standard;
   }
 
   /**
