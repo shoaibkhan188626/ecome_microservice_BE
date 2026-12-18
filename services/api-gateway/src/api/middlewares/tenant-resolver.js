@@ -36,18 +36,17 @@ async function resolveSlug(slug) {
 
 export async function tenantResolver(req, res, next) {
   delete req.headers['x-tenant-id'];
-  const slug = req.headers['x-tenant-slug'];
-  if (!slug) return next();
+  const slug = req.headers['x-tenant-slug'] || 'default';
   try {
     const tenantId = await resolveSlug(String(slug).toLowerCase());
-    if (!tenantId) {
+    if (!tenantId && req.headers['x-tenant-slug']) {
       return res.status(404).json({
         success: false,
         data: null,
         error: { code: 'TENANT_NOT_FOUND', message: 'Unknown tenant' },
       });
     }
-    req.headers['x-tenant-id'] = tenantId;
+    if (tenantId) req.headers['x-tenant-id'] = tenantId;
     return next();
   } catch (error) {
     logger.error('Tenant resolution failed:', error);

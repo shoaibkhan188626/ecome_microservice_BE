@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "seed:admin": "node src/scripts/seed-admin.js",
+    "seed:tenant": "node src/scripts/seed-default-tenant.js",
     "start": "node src/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
