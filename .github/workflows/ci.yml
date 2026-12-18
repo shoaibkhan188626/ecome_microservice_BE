@@ -63,6 +63,7 @@ jobs:
       - name: Validate production Compose file (dummy secrets)
         env:
           MONGO_ROOT_PASSWORD: ci-dummy-not-a-secret
+          MONGO_REPLICA_KEY: Y2ktZHVtbXktcmVwbGljYS1rZXktbm90LWEtc2VjcmV0
           REDIS_PASSWORD: ci-dummy-not-a-secret
           RABBITMQ_PASS: ci-dummy-not-a-secret
           JWT_SECRET: ci-dummy-not-a-secret
