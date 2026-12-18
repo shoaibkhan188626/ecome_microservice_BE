@@ -258,6 +258,8 @@ const orderSchema = new mongoose.Schema(
     },
 
     paymentId: String,
+    refundId: String,
+    refundedAt: Date,
     paidAt: Date,
 
     //shipping

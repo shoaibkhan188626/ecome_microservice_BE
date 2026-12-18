@@ -63,6 +63,12 @@ const createInventoryRoutes = (inventoryController) => {
     inventoryController.adjustStock.bind(inventoryController),
   );
 
+  router.post(
+    '/restock',
+    requireAdminOrService,
+    validateAdjustment,
+    inventoryController.adjustStock.bind(inventoryController),
+  );
   router.get(
     '/product/:productId',
     requireAdmin,
