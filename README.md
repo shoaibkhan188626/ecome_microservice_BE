@@ -76,7 +76,7 @@ docker compose -f docker-compose.prod.yml up --build -d
 file). It has no default secrets — Compose aborts if a required variable is
 unset — and publishes only the API gateway (`GATEWAY_PORT`, default 3000).
 MongoDB, Redis, RabbitMQ, Prometheus, Grafana and all service/metrics ports
-stay on internal container networks. Terminate TLS at a reverse proxy in
+stay on internal container networks. Razorpay credentials are required to start the production stack (Stripe is optional); with placeholder credentials payments fail closed at the provider and orders stay pending with stock reserved until cancelled. Terminate TLS at a reverse proxy in
 front of the gateway and set `ALLOWED_ORIGINS` to your frontend origin(s).
 
 ## Verified checkout flow
