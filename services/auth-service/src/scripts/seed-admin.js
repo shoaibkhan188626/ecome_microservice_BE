@@ -52,7 +52,7 @@ async function seedAdmin() {
         updates.role = 'admin';
       }
       await User.updateOne({ email }, { $set: updates });
-      console.log(`Admin already exists, ensured amdin access: ${email}`);
+      console.log(`Admin already exists, ensured admin access: ${email}`);
       return;
     }
     await User.create({
