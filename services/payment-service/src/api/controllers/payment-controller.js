@@ -90,6 +90,11 @@ class PaymentController {
     try {
       const payment = await paymentService.getPaymentById(req.params.paymentId);
       if (!canAccessOwnedResource(req, payment.userId)) return forbidden(res);
+      // Tenant wall (ADR 0002): a tenant-scoped caller never reads
+      // another tenant's payment, even as admin of their own store.
+      if (req.tenantId && payment.tenantId && String(payment.tenantId) !== String(req.tenantId)) {
+        return forbidden(res);
+      }
       return ResponseHandler.success(res, payment);
     } catch (error) {
       return ResponseHandler.error(res, 'NOT_FOUND', error.message, 404);

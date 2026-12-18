@@ -19,6 +19,7 @@ class PayoutController {
       }
       const amounts = calculatePayout(grossAmount, commissionRate ?? 10);
       const payout = await Payout.create({
+        tenantId: req.tenantId ?? null,
         vendorId,
         orderId,
         paymentId: paymentId || '',
@@ -46,6 +47,7 @@ class PayoutController {
       if (req.query.vendorId) filter.vendorId = req.query.vendorId;
       if (req.query.status) filter.status = req.query.status;
       if (req.user?.role === 'vendor') filter.vendorId = req.user.id;
+      if (req.tenantId) filter.tenantId = req.tenantId;
       const payouts = await Payout.find(filter).sort({ createdAt: -1 }).limit(100);
       return ResponseHandler.success(res, payouts);
     } catch (error) {
