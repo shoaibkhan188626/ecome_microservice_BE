@@ -3,6 +3,7 @@ import authController from '../controllers/auth-controller.js';
 import authenticate from '../middlewares/authenticate.js';
 import { authorizeRole } from '../middlewares/authorize.js';
 import vendorController from '../controllers/vendor-controller.js';
+import tenantController from '../controllers/tenant-controller.js';
 import {
   validateRegister,
   validateLogin,
@@ -53,5 +54,17 @@ router.post(
   authenticate,
   authorizeRole(['admin', 'super_admin']),
   vendorController.suspend,
+);
+
+// Tenants (ADR 0002 multi-tenancy): platform super_admin manages,
+// public resolve by slug for gateway/storefront bootstrap.
+router.post('/tenants', authenticate, authorizeRole(['super_admin']), tenantController.create);
+router.get('/tenants', authenticate, authorizeRole(['super_admin']), tenantController.list);
+router.get('/tenants/resolve/:slug', tenantController.resolve);
+router.post(
+  '/tenants/:tenantId/status',
+  authenticate,
+  authorizeRole(['super_admin']),
+  tenantController.setStatus,
 );
 export default router;

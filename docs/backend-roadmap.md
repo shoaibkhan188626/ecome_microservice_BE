@@ -15,6 +15,14 @@ Remaining:
 - Refund path completion (paid-order cancel currently TODO)
 - Final batched Docker verification, merge on owner approval
 
+## Phase 3.5 — Multi-tenancy (ADR 0002, owner decision 2026-12-18)
+
+- Tenant entity + platform routes (auth-service)
+- tenantId on every tenant-owned record; gateway tenant resolution; JWT tenant claim
+- Per-tenant unique indexes; default tenant seed + backfill
+- Isolation authz tests per service
+- Repository layer per service and integer-paise money as Phase 4 prep
+
 ## Phase 4 — Database migration (ADR 0001)
 
 - PostgreSQL: auth, inventory, order, payment (schema, migrations,
@@ -26,6 +34,7 @@ Remaining:
 ## Phase 5 — Backend hardening and scale
 
 - Search indexing for catalog, caching strategy per service
+- Event contract versioning, OpenTelemetry tracing, object storage for media
 - Rate limiting / abuse controls review, audit logging
 - Observability: dashboards, alerts, tracing across services
 - Load test with honest numbers; fix what breaks
