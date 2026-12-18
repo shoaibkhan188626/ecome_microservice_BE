@@ -114,9 +114,9 @@ categorySchema.virtual('ancestors').get(function () {
 });
 
 /**
- * Pre-save hook: Slug and path generation
+ * Pre-validate hook: slug and path must exist before required-field validation runs
  */
-categorySchema.pre('save', async function (next) {
+categorySchema.pre('validate', async function () {
   // Generate slug only for new documents
   if (this.isNew && !this.slug) {
     let baseSlug = slugify(this.name, { lower: true, strict: true });
@@ -152,7 +152,6 @@ categorySchema.pre('save', async function (next) {
       await this.updateDescendantPaths(this.path, this.level, oldLevel);
     }
   }
-  next();
 });
 
 /**
