@@ -363,8 +363,9 @@ productSchema.statics.findByAttribute = function (attributeName, attributeValue)
  * @param {Number} limit - Number of products to return
  * @returns {Promise<Array>} featured products
  */
-productSchema.statics.findFeatured = function (limit = 10) {
+productSchema.statics.findFeatured = function (limit = 10, tenantId = null) {
   return this.find({
+    tenantId,
     isFeatured: true,
     isActive: true,
     status: 'active',

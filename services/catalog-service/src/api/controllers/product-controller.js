@@ -31,7 +31,7 @@ class ProductController {
 
   async getById(req, res) {
     try {
-      const product = await productService.getById(req.params.id);
+      const product = await productService.getById(req.params.id, false, req.tenantId ?? null);
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Get product controller error:', error);
@@ -41,7 +41,7 @@ class ProductController {
 
   async getBySlug(req, res) {
     try {
-      const product = await productService.getBySlug(req.params.slug);
+      const product = await productService.getBySlug(req.params.slug, req.tenantId ?? null);
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Get product by slug error:', error);
@@ -52,6 +52,7 @@ class ProductController {
   async getByCategory(req, res) {
     try {
       const options = {
+        tenantId: req.tenantId ?? null,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
         sort: req.query.sort || 'createdAt',
@@ -78,7 +79,7 @@ class ProductController {
   async getFeatured(req, res) {
     try {
       const limit = parseInt(req.query.limit) || 10;
-      const products = await productService.getFeatured(limit);
+      const products = await productService.getFeatured(limit, req.tenantId ?? null);
       return ResponseHandler.success(res, products);
     } catch (error) {
       logger.error('Get featured products error:', error);
@@ -97,6 +98,7 @@ class ProductController {
       }
 
       const options = {
+        tenantId: req.tenantId ?? null,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
         category: req.query.category,
@@ -155,6 +157,7 @@ class ProductController {
   async getAll(req, res) {
     try {
       const options = {
+        tenantId: req.tenantId ?? undefined,
         page: parseInt(req.query.page) || 1,
         limit: parseInt(req.query.limit) || 20,
         sort: req.query.sort || 'createdAt',
