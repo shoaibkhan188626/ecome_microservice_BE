@@ -17,6 +17,7 @@ class InventoryController {
     try {
       const body = { ...req.body };
       if (req.user?.role === 'vendor') body.vendorId = req.user.id;
+      body.tenantId = req.tenantId ?? null;
       const inventory = await this.inventoryService.create(body);
       return ResponseHandler.success(res, inventory, 201);
     } catch (error) {

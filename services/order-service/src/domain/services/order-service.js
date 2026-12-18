@@ -132,6 +132,7 @@ class OrderService {
                 attributes: item.attributes,
               })),
               vendorOrders: splitOrderByVendor(cart.items),
+              tenantId: orderData.tenantId ?? cart.tenantId ?? null,
               subtotal,
               tax,
               shippingCost,

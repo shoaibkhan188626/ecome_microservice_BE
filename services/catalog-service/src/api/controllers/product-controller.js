@@ -15,6 +15,8 @@ class ProductController {
         body.vendor = req.user.id;
         delete body.status;
       }
+      // Tenant stamped from context (ADR 0002), never trusted from body.
+      body.tenantId = req.tenantId ?? null;
       const product = await productService.create(body);
       return ResponseHandler.success(res, product, 201);
     } catch (error) {

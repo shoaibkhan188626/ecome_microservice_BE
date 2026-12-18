@@ -32,7 +32,16 @@ export class PaymentService {
   /**
    * Create a Payment intent for an order
    */
-  async createPayment({ orderId, userId, amount, currency, provider, idempotencyKey, metadata }) {
+  async createPayment({
+    orderId,
+    userId,
+    amount,
+    currency,
+    provider,
+    idempotencyKey,
+    metadata,
+    tenantId = null,
+  }) {
     // Idempotency check
     if (idempotencyKey) {
       const existing = await this.paymentModel.findOne({ idempotencyKey });
@@ -63,6 +72,7 @@ export class PaymentService {
 
     // Persist in DB
     const payment = new this.paymentModel({
+      tenantId,
       orderId,
       userId,
       amount: providerResult.amount,

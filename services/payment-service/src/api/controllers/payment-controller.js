@@ -54,6 +54,7 @@ class PaymentController {
       const idempotencyKey = req.headers['idempotency-key'] || null;
 
       const result = await paymentService.createPayment({
+        tenantId: req.tenantId ?? null,
         orderId,
         userId,
         amount: Number(amount),
