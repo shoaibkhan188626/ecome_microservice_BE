@@ -24,6 +24,12 @@ const inventorySchema = new mongoose.Schema(
       index: true,
     },
 
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+      index: true,
+    },
+
     variantId: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,

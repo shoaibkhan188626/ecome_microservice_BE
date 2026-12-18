@@ -8,9 +8,16 @@ class InventoryController {
     this.inventoryService = inventoryService;
   }
 
+  // Vendors may only touch inventory rows they own; admins unrestricted.
+  assertVendorOwns(req, inventory) {
+    if (req.user?.role !== 'vendor') return true;
+    return String(inventory?.vendorId || '') === String(req.user.id);
+  }
   async create(req, res) {
     try {
-      const inventory = await this.inventoryService.create(req.body);
+      const body = { ...req.body };
+      if (req.user?.role === 'vendor') body.vendorId = req.user.id;
+      const inventory = await this.inventoryService.create(body);
       return ResponseHandler.success(res, inventory, 201);
     } catch (error) {
       logger.error('Create inventory controller error:', error);
@@ -144,6 +151,17 @@ class InventoryController {
       const { sku, quantity, reason } = req.body;
       const userId = req.user?.id || null;
 
+      if (req.user?.role === 'vendor') {
+        const existing = await this.inventoryService.getBySKU(sku);
+        if (!this.assertVendorOwns(req, existing)) {
+          return ResponseHandler.error(
+            res,
+            'FORBIDDEN',
+            'Vendors can only adjust their own inventory',
+            403,
+          );
+        }
+      }
       const inventory = await this.inventoryService.adjustStock(sku, quantity, reason, userId);
       return ResponseHandler.success(res, {
         inventory,

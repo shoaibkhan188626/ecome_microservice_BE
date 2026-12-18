@@ -342,7 +342,7 @@ paths:
   /api/inventory:
     post:
       tags: [inventory]
-      summary: POST /api/inventory (admin)
+      summary: POST /api/inventory (admin or vendor)
       security:
         - bearerAuth: []
       responses:
@@ -353,7 +353,7 @@ paths:
   /api/inventory/adjust:
     post:
       tags: [inventory]
-      summary: POST /api/inventory/adjust (admin)
+      summary: POST /api/inventory/adjust (admin or vendor)
       security:
         - bearerAuth: []
       responses:
@@ -382,7 +382,7 @@ paths:
   /api/inventory/low-stock:
     get:
       tags: [inventory]
-      summary: GET /api/inventory/low-stock (admin)
+      summary: GET /api/inventory/low-stock (admin or vendor)
       security:
         - bearerAuth: []
       responses:
@@ -447,7 +447,7 @@ paths:
   /api/inventory/{sku}:
     get:
       tags: [inventory]
-      summary: GET /api/inventory/{sku} (admin)
+      summary: GET /api/inventory/{sku} (admin or vendor)
       parameters:
         - name: sku
           in: path

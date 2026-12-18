@@ -1,5 +1,10 @@
 import express from 'express';
-import { optionalAuthenticate, requireAdmin, requireAdminOrService } from '@ecommerce/common';
+import {
+  optionalAuthenticate,
+  requireAdmin,
+  requireAdminOrService,
+  requireAdminOrVendor,
+} from '@ecommerce/common';
 import {
   validateInventory,
   validateReservation,
@@ -18,7 +23,11 @@ import {
 const createInventoryRoutes = (inventoryController) => {
   const router = express.Router();
 
-  router.get('/low-stock', requireAdmin, inventoryController.getLowStock.bind(inventoryController));
+  router.get(
+    '/low-stock',
+    requireAdminOrVendor,
+    inventoryController.getLowStock.bind(inventoryController),
+  );
 
   router.post(
     '/check',
@@ -49,7 +58,7 @@ const createInventoryRoutes = (inventoryController) => {
 
   router.post(
     '/adjust',
-    requireAdmin,
+    requireAdminOrVendor,
     validateAdjustment,
     inventoryController.adjustStock.bind(inventoryController),
   );
@@ -66,7 +75,7 @@ const createInventoryRoutes = (inventoryController) => {
     inventoryController.getMovements.bind(inventoryController),
   );
 
-  router.get('/:sku', requireAdmin, inventoryController.getBySKU.bind(inventoryController));
+  router.get('/:sku', requireAdminOrVendor, inventoryController.getBySKU.bind(inventoryController));
 
   router.put(
     '/:sku/settings',
@@ -76,7 +85,7 @@ const createInventoryRoutes = (inventoryController) => {
 
   router.post(
     '/',
-    requireAdmin,
+    requireAdminOrVendor,
     validateInventory,
     inventoryController.create.bind(inventoryController),
   );
