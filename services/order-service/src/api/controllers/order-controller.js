@@ -21,7 +21,8 @@ class OrderController {
         return ResponseHandler.error(res, 'UNAUTHORIZED', 'User authentication required', 401);
       }
 
-      const { shippingAddress, billingAddress, paymentMethod, shippingMethod } = req.body;
+      const { shippingAddress, billingAddress, paymentMethod, shippingMethod, couponCode } =
+        req.body;
 
       //Validation
       const errors = [];
@@ -61,6 +62,7 @@ class OrderController {
           billingAddress,
           paymentMethod,
           shippingMethod,
+          couponCode,
           tenantId: req.tenantId ?? null,
           token: req.headers.authorization?.split(' ')[1],
         },
