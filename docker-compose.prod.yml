@@ -47,20 +47,25 @@ services:
   mongodb:
     image: mongo:6.0.16
     restart: unless-stopped
+    # Single-node replica set (rs0) with keyfile internal auth: order
+    # transactions require a replica set even in production.
+    entrypoint: ['/bin/bash', '/usr/local/bin/mongo-entrypoint.sh']
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-mongo_admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?MONGO_REPLICA_KEY is required}
     volumes:
       - mongo_data:/data/db
+      - ./deploy/docker/mongo-entrypoint.sh:/usr/local/bin/mongo-entrypoint.sh:ro
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --eval "db.adminCommand(''ping'').ok" | grep -q 1',
+          'mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "try { rs.status() } catch (e) { rs.initiate({ _id: ''rs0'', members: [{ _id: 0, host: ''mongodb:27017'' }] }) }; db.hello().isWritablePrimary ? 1 : 0" | grep -q 1',
         ]
       interval: 10s
-      timeout: 5s
-      retries: 5
+      timeout: 10s
+      retries: 12
       start_period: 30s
     cap_drop:
       - ALL
@@ -291,7 +296,7 @@ services:
       - PORT=3001
       - SERVICE_NAME=auth-service
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/auth_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/auth_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
@@ -335,7 +340,7 @@ services:
       - PORT=3002
       - SERVICE_NAME=catalog-service
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/catalog_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/catalog_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
@@ -379,7 +384,7 @@ services:
       - PORT=3003
       - SERVICE_NAME=inventory-service
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/inventory_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/inventory_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
@@ -423,7 +428,7 @@ services:
       - PORT=3004
       - SERVICE_NAME=cart-service
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/cart_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/cart_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
@@ -469,7 +474,7 @@ services:
       - PORT=3005
       - SERVICE_NAME=order-service
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/order_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/order_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
@@ -519,7 +524,7 @@ services:
       - SERVICE_NAME=payment-service
       - DEFAULT_CURRENCY=${DEFAULT_CURRENCY:-INR}
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/payment_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/payment_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
@@ -569,7 +574,7 @@ services:
       - PORT=3007
       - SERVICE_NAME=notification-service
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/notification_db?authSource=admin
+      - MONGODB_URI=mongodb://${MONGO_ROOT_USER:-mongo_admin}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongodb:27017/notification_db?authSource=admin&replicaSet=rs0
       - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
       - RABBITMQ_URL=amqp://${RABBITMQ_USER:-ecommerce}:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
