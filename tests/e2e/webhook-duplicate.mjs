@@ -118,7 +118,7 @@ const payment = ok(
   'payment create',
 );
 console.log(
-  `order ${order.orderNumber} payment ${payment.paymentId} providerOrderId ${payment.providerOrderId}`,
+  `order ${order.orderNumber} payment ${(payment.payment?._id || payment._id)} providerOrderId ${(payment.payment?.providerOrderId || payment.providerOrderId)}`,
 );
 
 const payload = JSON.stringify({
@@ -126,8 +126,8 @@ const payload = JSON.stringify({
   payload: {
     payment: {
       entity: {
-        id: payment.providerPaymentId || `pay_e2e_${Date.now()}`,
-        order_id: payment.providerOrderId,
+        id: (payment.payment?.providerPaymentId || payment.providerPaymentId) || `pay_e2e_${Date.now()}`,
+        order_id: (payment.payment?.providerOrderId || payment.providerOrderId),
         amount: Math.round(order.total * 100),
         currency: order.currency,
         status: 'captured',
@@ -160,7 +160,7 @@ const confirmed = ok(
   await req(`/api/orders/${order._id}/payment`, {
     method: 'POST',
     token: customer.accessToken,
-    body: { paymentId: payment.paymentId },
+    body: { paymentId: (payment.payment?._id || payment._id) },
   }),
   'order payment confirm',
 );
@@ -179,3 +179,4 @@ if (after.reserved !== before.reserved) {
   throw new Error(`reservation leak: before ${before.reserved}, after ${after.reserved}`);
 }
 console.log('DUPLICATE WEBHOOK E2E PASS');
+

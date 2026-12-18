@@ -36,6 +36,8 @@ class ProductService {
         metaTitle,
         metaDescription,
         metaKeywords,
+        vendor,
+        tenantId,
       } = data;
 
       const categoryDoc = await Category.findById(category);
@@ -43,7 +45,7 @@ class ProductService {
         throw new Error('Invalid or inactive category');
       }
 
-      const existingProduct = await Product.findOne({ sku });
+      const existingProduct = await Product.findOne({ sku, tenantId: tenantId ?? null });
       if (existingProduct) {
         throw new Error('SKU already exists');
       }
@@ -69,6 +71,8 @@ class ProductService {
         metaDescription,
         metaKeywords: metaKeywords || [],
         status: 'draft',
+        vendor: vendor || null,
+        tenantId: tenantId ?? null,
       });
 
       await product.save();

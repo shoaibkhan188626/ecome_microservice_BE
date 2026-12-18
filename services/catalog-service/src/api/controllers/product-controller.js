@@ -33,7 +33,13 @@ class ProductController {
 
   async getById(req, res) {
     try {
-      const product = await productService.getById(req.params.id, false, req.tenantId ?? null);
+      // Internal service calls (cart/order) are tenant-agnostic: they
+      // already validated the product in the caller's tenant context.
+      const product = await productService.getById(
+        req.params.id,
+        false,
+        req.isService ? undefined : (req.tenantId ?? null),
+      );
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Get product controller error:', error);

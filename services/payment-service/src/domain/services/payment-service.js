@@ -239,7 +239,7 @@ export class PaymentService {
    * Handle Razorpay webhook
    */
   async handleRazorpayWebhook(rawBody, headers) {
-    const gateway = this.razorpayGateway;
+    const gateway = this.getGateway('razorpay');
     const result = await gateway.handleWebhook(rawBody, headers);
 
     // Find payment by providerOrderId or providerPaymentId
@@ -275,7 +275,7 @@ export class PaymentService {
    * Handle Stripe webhook
    */
   async handleStripeWebhook(rawBody, headers) {
-    const gateway = this.stripeGateway;
+    const gateway = this.getGateway('stripe');
     const result = await gateway.handleWebhook(rawBody, headers);
 
     let payment = await this.paymentModel.findOne({
