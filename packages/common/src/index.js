@@ -59,6 +59,7 @@ export {
   requireService,
   requireRoles,
   requireAdmin,
+  requireAdminOrVendor,
   requireAdminOrService,
   requireOwnerOrAdminOrService,
   canAccessOwnedResource,

@@ -226,6 +226,9 @@ export function requireRoles(...roles) {
 /** Admin (or super_admin) user only — service key is NOT sufficient. */
 export const requireAdmin = [authenticate(), requireRoles(...ADMIN_ROLES)];
 
+/** Admin or approved vendor user. Ownership is enforced in controllers. */
+export const requireAdminOrVendor = [authenticate(), requireRoles(...ADMIN_ROLES, 'vendor')];
+
 /** Admin user or internal service caller. */
 export const requireAdminOrService = [
   authenticate({ allowService: true }),

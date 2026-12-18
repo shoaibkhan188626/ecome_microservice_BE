@@ -61,6 +61,7 @@ const SERVICES = [
 
 function authFor(chunk) {
   if (/verifyRazorpayWebhook|verifyStripeWebhook/.test(chunk)) return 'provider signature';
+  if (/requireAdminOrVendor/.test(chunk)) return 'admin or vendor';
   if (/requireAdminOrService/.test(chunk)) return 'admin or service key';
   if (/requireAdmin\b/.test(chunk)) return 'admin';
   if (/requireUserOrService/.test(chunk)) return 'authenticated user or service key';

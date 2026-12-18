@@ -7,7 +7,15 @@ const logger = createLogger('catalog-service', config.logLevel, config.isProduct
 class ProductController {
   async create(req, res) {
     try {
-      const product = await productService.create(req.body);
+      const body = { ...req.body };
+      if (req.user?.role === 'vendor') {
+        // Vendors own what they create and cannot self-publish:
+        // ownership is forced from the token, status stays draft
+        // until an admin publishes.
+        body.vendor = req.user.id;
+        delete body.status;
+      }
+      const product = await productService.create(body);
       return ResponseHandler.success(res, product, 201);
     } catch (error) {
       logger.error('Create product controller error:', error);
@@ -112,7 +120,21 @@ class ProductController {
 
   async update(req, res) {
     try {
-      const product = await productService.update(req.params.id, req.body);
+      const body = { ...req.body };
+      if (req.user?.role === 'vendor') {
+        const existing = await productService.getById(req.params.id);
+        if (String(existing.vendor || '') !== String(req.user.id)) {
+          return ResponseHandler.error(
+            res,
+            'FORBIDDEN',
+            'Vendors can only update their own products',
+            403,
+          );
+        }
+        delete body.vendor;
+        delete body.status;
+      }
+      const product = await productService.update(req.params.id, body);
       return ResponseHandler.success(res, product);
     } catch (error) {
       logger.error('Update product controller error:', error);

@@ -814,7 +814,7 @@ paths:
         '400': { description: Validation or business error }
     post:
       tags: [catalog-products]
-      summary: POST /api/products (admin)
+      summary: POST /api/products (admin or vendor)
       security:
         - bearerAuth: []
       responses:
@@ -862,7 +862,7 @@ paths:
         '400': { description: Validation or business error }
     put:
       tags: [catalog-products]
-      summary: PUT /api/products/{id} (admin)
+      summary: PUT /api/products/{id} (admin or vendor)
       parameters:
         - name: id
           in: path
