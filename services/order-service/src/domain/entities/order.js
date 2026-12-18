@@ -59,6 +59,12 @@ const orderItemsSchema = new mongoose.Schema(
       default: {},
     },
 
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+      index: true,
+    },
+
     //Snapshot of product at order time
     productSnapshot: {
       type: mongoose.Schema.Types.Mixed,
@@ -167,6 +173,31 @@ const orderSchema = new mongoose.Schema(
     //order items
     items: [orderItemsSchema],
 
+    // Per-vendor split of this order (Phase 3). Single-store orders
+    // have one entry with vendorId null (the platform store).
+    vendorOrders: [
+      {
+        vendorId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+        items: [
+          {
+            productId: { type: mongoose.Schema.Types.ObjectId },
+            sku: { type: String, uppercase: true },
+            name: String,
+            price: Number,
+            quantity: Number,
+            _id: false,
+          },
+        ],
+        subtotal: { type: Number, default: 0, min: 0 },
+        itemCount: { type: Number, default: 0, min: 0 },
+        status: {
+          type: String,
+          enum: ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'],
+          default: 'pending',
+        },
+        _id: false,
+      },
+    ],
     //pricing
     subtotal: {
       type: Number,

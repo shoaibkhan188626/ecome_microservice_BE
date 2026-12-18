@@ -20,6 +20,11 @@ const cartItemSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+      index: true,
+    },
     variantId: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,

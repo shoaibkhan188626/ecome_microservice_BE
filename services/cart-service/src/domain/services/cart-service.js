@@ -108,6 +108,7 @@ class CartService {
       const productData = product.data;
       const item = {
         productId,
+        vendorId: productData.vendor || null,
         variantId: variantId || null,
         sku,
         name: productData.name,

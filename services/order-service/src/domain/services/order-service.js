@@ -1,3 +1,4 @@
+import { splitOrderByVendor } from './vendor-split.js';
 import Order from '../entities/order.js';
 import {
   OrderStates,
@@ -121,6 +122,7 @@ class OrderService {
               userId,
               items: cart.items.map((item) => ({
                 productId: item.productId,
+                vendorId: item.vendorId || null,
                 variantId: item.variantId,
                 sku: item.sku,
                 name: item.name,
@@ -129,6 +131,7 @@ class OrderService {
                 image: item.image,
                 attributes: item.attributes,
               })),
+              vendorOrders: splitOrderByVendor(cart.items),
               subtotal,
               tax,
               shippingCost,
