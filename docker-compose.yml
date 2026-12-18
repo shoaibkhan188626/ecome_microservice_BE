@@ -37,15 +37,21 @@ services:
     image: mongo:6.0.16
     container_name: ecommerce-mongodb
     restart: unless-stopped
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
     ports:
       - '127.0.0.1:${MONGO_HOST_PORT:-27017}:27017'
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+          rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongodb:27017'}]}) };
+          print(db.hello().isWritablePrimary ? 1 : 0)" | grep -q 1
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
       start_period: 30s
     cap_drop:
       - ALL
