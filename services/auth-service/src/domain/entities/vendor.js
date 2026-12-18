@@ -10,6 +10,7 @@ import mongoose from 'mongoose';
  * vendor service, not here). Payout details are stored for the payout
  * ledger; no money moves through this entity.
  */
+
 export const VENDOR_STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
 
 export const VENDOR_TRANSITIONS = {
@@ -35,7 +36,7 @@ const vendorSchema = new mongoose.Schema(
       index: true,
     },
     storeName: { type: String, required: true, trim: true, maxlength: 120 },
-    slug: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
+    slug: { type: String, required: true, lowercase: true, trim: true, index: true },
     description: { type: String, trim: true, maxlength: 1000, default: '' },
     status: { type: String, enum: VENDOR_STATUSES, default: 'pending', index: true },
     commissionRate: { type: Number, min: 0, max: 100, default: 10 },

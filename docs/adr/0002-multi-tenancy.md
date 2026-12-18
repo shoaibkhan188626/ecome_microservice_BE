@@ -41,3 +41,5 @@ inside a tenant.
 - Money stays integer paise in Phase 4 schemas (see roadmap).
 - Repository layer (Phase 4 prep) takes tenant context explicitly, so
   scoping cannot be forgotten at call sites.
+
+> Migration note: existing deployments must drop the old single-field unique indexes (product slug/sku, category slug/path, user email, vendor slug, inventory sku) once, or Mongo keeps enforcing global uniqueness alongside the new compound tenant indexes.

@@ -14,7 +14,7 @@ const productSchema = new mongoose.Schema(
     },
     slug: {
       type: String,
-      unique: true,
+
       lowercase: true,
       index: true,
     },
@@ -60,7 +60,7 @@ const productSchema = new mongoose.Schema(
     sku: {
       type: String,
       required: [true, 'SKU is required'],
-      unique: true,
+
       uppercase: true,
       index: true,
     },
@@ -424,5 +424,9 @@ productSchema.methods.adjustStock = async function (quantity) {
   await this.save();
 };
 
+productSchema.index({ tenantId: 1, slug: 1 }, { unique: true });
+productSchema.index({ tenantId: 1, sku: 1 }, { unique: true });
+
 const Product = mongoose.model('Product', productSchema);
+
 export default Product;

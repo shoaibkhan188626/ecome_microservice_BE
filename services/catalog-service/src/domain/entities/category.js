@@ -23,7 +23,7 @@ const categorySchema = new mongoose.Schema(
     },
     slug: {
       type: String,
-      unique: true,
+
       lowercase: true,
       index: true,
     },
@@ -36,7 +36,7 @@ const categorySchema = new mongoose.Schema(
     path: {
       type: String,
       required: true,
-      unique: true, // Critical uniqueness constraint
+      // Critical uniqueness constraint
       index: true,
     },
     // Adjacency List - parent reference
@@ -272,5 +272,9 @@ categorySchema.statics.getTree = async function (rootId = null) {
   }
 };
 
+categorySchema.index({ tenantId: 1, slug: 1 }, { unique: true });
+categorySchema.index({ tenantId: 1, path: 1 }, { unique: true });
+
 const Category = mongoose.model('Category', categorySchema);
+
 export default Category;

@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true,
+
       lowercase: true,
       trim: true,
       index: true, // O(log n) lookup
@@ -216,6 +216,8 @@ userSchema.statics.findByEmail = function (email) {
 userSchema.statics.findByIdLean = function (id) {
   return this.findById(id).lean();
 };
+
+userSchema.index({ tenantId: 1, email: 1 }, { unique: true });
 
 const User = mongoose.model('User', userSchema);
 

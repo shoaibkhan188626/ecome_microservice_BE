@@ -41,7 +41,7 @@ const inventorySchema = new mongoose.Schema(
     sku: {
       type: String,
       required: [true, 'SKU is required'],
-      unique: true,
+
       uppercase: true,
       index: true,
     },
@@ -310,6 +310,8 @@ inventorySchema.statics.adjustStock = async function (sku, quantity, _reason = '
     new: true,
   });
 };
+
+inventorySchema.index({ tenantId: 1, sku: 1 }, { unique: true });
 
 const Inventory = mongoose.model('Inventory', inventorySchema);
 
