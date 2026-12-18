@@ -15,6 +15,11 @@ export class StripeGateway extends BasePaymentGateway {
     super('stripe');
 
     this.webhookSecret = config.stripe?.webhookSecret;
+    if (config.allowMockPayments) {
+      logger.warn('Stripe mock mode enabled; provider calls are simulated');
+      this.client = null;
+      return;
+    }
     if (!config.stripe?.secretKey) {
       logger.warn('Stripe API credentials not configured');
       this.client = null;
