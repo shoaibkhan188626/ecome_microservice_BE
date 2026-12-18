@@ -1,6 +1,8 @@
 import express from 'express';
 import authController from '../controllers/auth-controller.js';
 import authenticate from '../middlewares/authenticate.js';
+import { authorizeRole } from '../middlewares/authorize.js';
+import vendorController from '../controllers/vendor-controller.js';
 import {
   validateRegister,
   validateLogin,
@@ -25,4 +27,31 @@ router.post(
   authController.changePassword,
 );
 
+// Vendor onboarding (Phase 3 multi-vendor foundation)
+router.post('/vendors/apply', authenticate, vendorController.apply);
+router.get('/vendors/me', authenticate, vendorController.getMine);
+router.get(
+  '/vendors',
+  authenticate,
+  authorizeRole(['admin', 'super_admin']),
+  vendorController.list,
+);
+router.post(
+  '/vendors/:vendorId/approve',
+  authenticate,
+  authorizeRole(['admin', 'super_admin']),
+  vendorController.approve,
+);
+router.post(
+  '/vendors/:vendorId/reject',
+  authenticate,
+  authorizeRole(['admin', 'super_admin']),
+  vendorController.reject,
+);
+router.post(
+  '/vendors/:vendorId/suspend',
+  authenticate,
+  authorizeRole(['admin', 'super_admin']),
+  vendorController.suspend,
+);
 export default router;
