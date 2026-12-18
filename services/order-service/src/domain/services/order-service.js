@@ -485,9 +485,17 @@ class OrderService {
    */
   async getUserOrders(userId, options = {}) {
     try {
-      const { status, page = 1, limit = 20, sort = 'createdAt', order = 'desc' } = options;
+      const {
+        status,
+        page = 1,
+        limit = 20,
+        sort = 'createdAt',
+        order = 'desc',
+        tenantId,
+      } = options;
 
       const query = { userId };
+      if (tenantId !== undefined) query.tenantId = tenantId;
 
       if (status) {
         query.status = status;
@@ -531,9 +539,11 @@ class OrderService {
         sort = 'createdAt',
         order = 'desc',
         search,
+        tenantId,
       } = options;
 
       const query = {};
+      if (tenantId !== undefined) query.tenantId = tenantId;
 
       if (status) {
         query.status = status;
