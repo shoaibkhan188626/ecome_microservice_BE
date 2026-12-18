@@ -685,6 +685,43 @@ paths:
         '200': { description: Success envelope }
         '400': { description: Validation or business error }
         '401': { description: Unauthenticated }
+  /api/payments/payouts:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/payouts (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+    get:
+      tags: [payments]
+      summary: GET /api/payments/payouts (admin or vendor)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
+  /api/payments/payouts/{payoutId}/mark-paid:
+    post:
+      tags: [payments]
+      summary: POST /api/payments/payouts/{payoutId}/mark-paid (admin)
+      parameters:
+        - name: payoutId
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Success envelope }
+        '400': { description: Validation or business error }
+        '401': { description: Unauthenticated }
+        '403': { description: Forbidden }
   /api/payments/user/{userId}:
     get:
       tags: [payments]

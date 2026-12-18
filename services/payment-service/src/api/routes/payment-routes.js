@@ -4,9 +4,11 @@ import {
   requireAdmin,
   requireAdminOrService,
   requireUserOrService,
+  requireAdminOrVendor,
 } from '@ecommerce/common';
 import paymentController from '../controllers/payment-controller.js';
 import webhookController from '../controllers/webhook-controller.js';
+import payoutController from '../controllers/payout-controller.js';
 import { verifyRazorpayWebhook, verifyStripeWebhook } from '../middlewares/webhook-auth.js';
 
 const router = Router();
@@ -26,6 +28,10 @@ const router = Router();
 
 router.post('/', requireUserOrService, paymentController.createPayment.bind(paymentController));
 
+// Vendor payout ledger (Phase 3): admin creates/settles, vendor reads own.
+router.post('/payouts', requireAdmin, payoutController.create);
+router.get('/payouts', requireAdminOrVendor, payoutController.list);
+router.post('/payouts/:payoutId/mark-paid', requireAdmin, payoutController.markPaid);
 router.get('/methods', paymentController.getPaymentMethods.bind(paymentController));
 
 // Webhook debug/admin routes must be registered before /:paymentId.
