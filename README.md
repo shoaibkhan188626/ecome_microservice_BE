@@ -174,7 +174,7 @@ validation of both Compose files, and a Docker build for every service.
 - Payment: [services/payment-service/README.md](services/payment-service/README.md)
 - Notification: [services/notification-service/README.md](services/notification-service/README.md)
 
-## Operations
+## API documentationnnRoute reference: [ROUTES.md](ROUTES.md). Conventions and the current state of machine-readable specs: [docs/api/README.md](docs/api/README.md). Release history: [CHANGELOG.md](CHANGELOG.md).nn## Operations
 
 Day-to-day running — health checks, logs, MongoDB backup/restore, common
 incidents, secret rotation and scaling notes — is in
