@@ -15,6 +15,7 @@ import {
 } from '@ecommerce/common';
 import config from '../../config/index.js';
 import { fetchAndVerifyPayment } from './payment-verification.js';
+import Coupon, { validateCoupon } from '../entities/coupon.js';
 
 const logger = createLogger('order-service', config.logLevel, config.isProduction);
 
@@ -67,6 +68,19 @@ class OrderService {
 
       const cart = cartResponse.data;
 
+      let coupon = null;
+      let couponDiscount = 0;
+      if (orderData.couponCode) {
+        coupon = await Coupon.findOne({
+          code: orderData.couponCode.toUpperCase(),
+          tenantId: orderData.tenantId ?? cart.tenantId ?? null,
+        });
+        const result = validateCoupon(coupon, cart.total);
+        if (!result.valid) {
+          throw new AppError(result.reason, 400);
+        }
+        couponDiscount = result.discount;
+      }
       // Reserve inventory BEFORE transaction (external service call).
       // Track what was actually reserved so any later failure can release
       // it instead of leaking reserved stock.
@@ -112,10 +126,10 @@ class OrderService {
             const { shippingAddress, billingAddress, paymentMethod, shippingMethod } = orderData;
 
             const subtotal = cart.total;
-            const tax = this.calculateTax(subtotal);
+            const discount = couponDiscount;
+            const tax = this.calculateTax(subtotal - discount);
             const shippingCost = this.calculateShipping(shippingMethod, shippingAddress);
-            const discount = cart.discountTotal || 0;
-            const total = subtotal + tax + shippingCost - discount;
+            const total = subtotal - discount + tax + shippingCost;
 
             // Create order (within transaction)
             const order = new Order({
@@ -137,6 +151,7 @@ class OrderService {
               tax,
               shippingCost,
               discount,
+              couponCode: coupon ? coupon.code : null,
               total,
               currency: config.defaultCurrency,
               shippingAddress,
@@ -160,6 +175,9 @@ class OrderService {
             });
 
             await order.save({ session });
+            if (coupon) {
+              await Coupon.updateOne({ _id: coupon._id }, { $inc: { usedCount: 1 } }, { session });
+            }
 
             return order;
           },
