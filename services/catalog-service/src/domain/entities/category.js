@@ -12,6 +12,8 @@ const escapeRegExp = (string) => {
  */
 const categorySchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     name: {
       type: String,
       required: [true, 'Category name is required'],

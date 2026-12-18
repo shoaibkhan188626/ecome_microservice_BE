@@ -155,6 +155,8 @@ const stateHistorySchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     //order identification
     orderNumber: {
       type: String,

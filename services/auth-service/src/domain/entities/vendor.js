@@ -25,6 +25,8 @@ export function canTransition(from, to) {
 
 const vendorSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

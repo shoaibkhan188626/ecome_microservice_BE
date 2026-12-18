@@ -23,6 +23,8 @@ export function calculatePayout(grossAmount, commissionRate) {
 
 const payoutSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     vendorId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
     orderId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
     paymentId: { type: String, trim: true, default: '' },

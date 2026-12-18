@@ -12,6 +12,7 @@ import {
 import rateLimiter, { strictRateLimiter } from './src/api/middlewares/rate-limiter.js';
 
 import proxyHandler from './src/api/middlewares/proxy-handler.js';
+import tenantResolver from './src/api/middlewares/tenant-resolver.js';
 import healthRouter from './src/api/routes/health.js';
 import cluster from 'cluster';
 import os from 'os';
@@ -49,6 +50,7 @@ class ApiGateway {
 
     this.app.use(requestIdMiddleware);
     this.app.use(rateLimiter);
+    this.app.use(tenantResolver);
 
     this.app.use((req, res, next) => {
       logger.info(`${req.method} ${req.path}`, {

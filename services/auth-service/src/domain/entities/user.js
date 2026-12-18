@@ -15,6 +15,8 @@ import config from '../../config/index.js';
 
 const userSchema = new mongoose.Schema(
   {
+    // Multi-tenancy (ADR 0002): owning tenant; null = platform/default tenant during rollout.
+    tenantId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     email: {
       type: String,
       required: [true, 'Email is required'],
