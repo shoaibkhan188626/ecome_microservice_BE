@@ -50,6 +50,16 @@ describe('Config', () => {
     expect(config.stripe.secretKey).toBe('test-only-stripe-secret');
   });
 
+  it('treats empty Stripe values from Compose as disabled', () => {
+    process.env.STRIPE_SECRET_KEY = '';
+    process.env.STRIPE_WEBHOOK_SECRET = '';
+    process.env.STRIPE_PUBLISHABLE_KEY = '';
+
+    const config = new Config();
+
+    expect(config.isStripeEnabled).toBe(false);
+  });
+
   it('should throw error for invalid port', () => {
     process.env.PORT = '999999';
     expect(() => new Config()).toThrow(/"port" must be a valid port/);

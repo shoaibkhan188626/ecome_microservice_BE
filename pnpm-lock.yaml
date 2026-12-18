@@ -422,6 +422,9 @@ importers:
       helmet:
         specifier: ^8.1.0
         version: 8.1.0
+      joi:
+        specifier: ^18.0.2
+        version: 18.0.2
       mongoose:
         specifier: ^9.1.6
         version: 9.2.1
@@ -438,9 +441,6 @@ importers:
       eslint:
         specifier: ^9.39.2
         version: 9.39.2(jiti@2.6.1)
-      joi:
-        specifier: ^18.0.2
-        version: 18.0.2
       nodemon:
         specifier: ^3.1.11
         version: 3.1.11

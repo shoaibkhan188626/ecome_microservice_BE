@@ -151,7 +151,7 @@ stockMovementSchema.index({ referenceType: 1, referenceId: 1 });
  * Static : Record movement
  */
 
-stockMovementSchema.static.recordMovement = async function (data) {
+stockMovementSchema.statics.recordMovement = async function (data) {
   const movement = new this(data);
   await movement.save();
   return movement;
@@ -160,17 +160,17 @@ stockMovementSchema.static.recordMovement = async function (data) {
 /**
  * Static : Get movements by inventory
  */
-stockMovementSchema.static.findByInventory = function (inventoryId, limit = 50) {
+stockMovementSchema.statics.findByInventory = function (inventoryId, limit = 50) {
   return this.find({ inventoryId })
     .sort({ createdAt: -1 })
     .limit(limit)
-    .populate('performedBy', 'firstName', 'lastName email');
+    .populate('performedBy', 'firstName lastName email');
 };
 
 /**
  * Static : Get movements by product
  */
-stockMovementSchema.static.findByProduct = function (productId, options = {}) {
+stockMovementSchema.statics.findByProduct = function (productId, options = {}) {
   const { startDate, endDate, type, warehouse, limit = 100 } = options;
 
   const query = { productId };
@@ -191,7 +191,7 @@ stockMovementSchema.static.findByProduct = function (productId, options = {}) {
  * Static : Get movement summary
  */
 
-stockMovementSchema.static.getSummary = async function (productId, startDate, endDate) {
+stockMovementSchema.statics.getSummary = async function (productId, startDate, endDate) {
   const match = { productId };
 
   if (startDate || endDate) {

@@ -70,3 +70,28 @@ export const validateAdjustment = (req, res, next) => {
 
   next();
 };
+
+export const validateCommit = (req, res, next) => {
+  const { sku, quantity, orderId } = req.body;
+  const errors = [];
+
+  if (!sku || sku.trim().length === 0) {
+    errors.push({ field: 'sku', message: 'SKU is required' });
+  }
+
+  if (!quantity || quantity <= 0) {
+    errors.push({
+      field: 'quantity',
+      message: 'Quantity must be greater than 0',
+    });
+  }
+
+  if (!orderId || String(orderId).trim().length === 0) {
+    errors.push({ field: 'orderId', message: 'Order ID is required' });
+  }
+
+  if (errors.length > 0) {
+    return ResponseHandler.validationError(res, errors);
+  }
+  next();
+};

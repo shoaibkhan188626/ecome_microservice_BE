@@ -284,7 +284,8 @@ orderSchema.index({ createdAt: -1 });
 orderSchema.index({ 'items.sku': 1 });
 orderSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-orderSchema.pre('save', async function () {
+// Pre-validate: orderNumber is required, so generate it before validation runs.
+orderSchema.pre('validate', async function () {
   if (this.isNew && !this.orderNumber) {
     this.orderNumber = await this.constructor.generateOrderNumber();
   }

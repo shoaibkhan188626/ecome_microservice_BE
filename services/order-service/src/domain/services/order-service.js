@@ -66,99 +66,123 @@ class OrderService {
 
       const cart = cartResponse.data;
 
-      // Reserve inventory BEFORE transaction (external service call)
+      // Reserve inventory BEFORE transaction (external service call).
+      // Track what was actually reserved so any later failure can release
+      // it instead of leaking reserved stock.
       const reservationId = `order_${Date.now()}_${userId}`;
-      const reservationPromises = cart.items.map((item) =>
-        this.inventoryService.post('/api/inventory/reserve', {
-          sku: item.sku,
-          quantity: item.quantity,
-          reservationId,
-          ttl: config.order.expiryMinutes * 60,
-        }),
-      );
+      const reservedItems = [];
+      const releaseReservations = async () => {
+        for (const item of reservedItems) {
+          try {
+            await this.inventoryService.post('/api/inventory/release', {
+              sku: item.sku,
+              quantity: item.quantity,
+              reservationId,
+            });
+          } catch (releaseError) {
+            logger.error('Failed to release reservation after order failure:', releaseError);
+          }
+        }
+      };
 
       try {
-        await Promise.all(reservationPromises);
+        for (const item of cart.items) {
+          await this.inventoryService.post('/api/inventory/reserve', {
+            sku: item.sku,
+            quantity: item.quantity,
+            reservationId,
+            ttl: config.order.expiryMinutes * 60,
+          });
+          reservedItems.push(item);
+        }
       } catch (error) {
         logger.error('Inventory reservation failed:', error);
+        await releaseReservations();
         throw new AppError('Insufficient stock for one or more items', 400);
       }
 
       // START TRANSACTION WITH OUTBOX EVENT
-      const { result: order, outboxEvent } = await this.transactionManager.withOutboxEvent(
-        async (session) => {
-          // Calculate order totals
-          const { shippingAddress, billingAddress, paymentMethod, shippingMethod } = orderData;
+      let order;
+      let outboxEvent;
+      try {
+        ({ result: order, outboxEvent } = await this.transactionManager.withOutboxEvent(
+          async (session) => {
+            // Calculate order totals
+            const { shippingAddress, billingAddress, paymentMethod, shippingMethod } = orderData;
 
-          const subtotal = cart.total;
-          const tax = this.calculateTax(subtotal);
-          const shippingCost = this.calculateShipping(shippingMethod, shippingAddress);
-          const discount = cart.discountTotal || 0;
-          const total = subtotal + tax + shippingCost - discount;
+            const subtotal = cart.total;
+            const tax = this.calculateTax(subtotal);
+            const shippingCost = this.calculateShipping(shippingMethod, shippingAddress);
+            const discount = cart.discountTotal || 0;
+            const total = subtotal + tax + shippingCost - discount;
 
-          // Create order (within transaction)
-          const order = new Order({
-            userId,
-            items: cart.items.map((item) => ({
-              productId: item.productId,
-              variantId: item.variantId,
-              sku: item.sku,
-              name: item.name,
-              price: item.price,
-              quantity: item.quantity,
-              image: item.image,
-              attributes: item.attributes,
-            })),
-            subtotal,
-            tax,
-            shippingCost,
-            discount,
-            total,
-            currency: config.defaultCurrency,
-            shippingAddress,
-            billingAddress,
-            paymentMethod,
-            shippingMethod: shippingMethod || 'standard',
-            status: OrderStates.PENDING,
-            paymentStatus: 'pending',
-            reservationId,
-            reservationExpiry: DateHelper.addMinutes(new Date(), config.order.expiryMinutes),
-            expiresAt: DateHelper.addMinutes(new Date(), config.order.expiryMinutes),
-            idempotencyKey,
-          });
+            // Create order (within transaction)
+            const order = new Order({
+              userId,
+              items: cart.items.map((item) => ({
+                productId: item.productId,
+                variantId: item.variantId,
+                sku: item.sku,
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                image: item.image,
+                attributes: item.attributes,
+              })),
+              subtotal,
+              tax,
+              shippingCost,
+              discount,
+              total,
+              currency: config.defaultCurrency,
+              shippingAddress,
+              billingAddress,
+              paymentMethod,
+              shippingMethod: shippingMethod || 'standard',
+              status: OrderStates.PENDING,
+              paymentStatus: 'pending',
+              reservationId,
+              reservationExpiry: DateHelper.addMinutes(new Date(), config.order.expiryMinutes),
+              expiresAt: DateHelper.addMinutes(new Date(), config.order.expiryMinutes),
+              idempotencyKey,
+            });
 
-          // Add initial state to history
-          order.stateHistory.push({
-            to: OrderStates.PENDING,
-            event: 'order_created',
-            timestamp: new Date(),
-            reason: 'Order created',
-          });
+            // Add initial state to history
+            order.stateHistory.push({
+              to: OrderStates.PENDING,
+              event: 'order_created',
+              timestamp: new Date(),
+              reason: 'Order created',
+            });
 
-          await order.save({ session });
+            await order.save({ session });
 
-          return order;
-        },
-        {
-          eventType: 'order.created', // This will be published to RabbitMQ
-          aggregateType: 'order',
-          payload: {
-            orderId: null, // Will be set to order._id after creation
-            orderNumber: null, // Will be set after creation
-            userId,
-            total: cart.total,
-            itemCount: cart.items.length,
-            items: cart.items.map((i) => ({
-              sku: i.sku,
-              quantity: i.quantity,
-              price: i.price,
-            })),
-            reservationId,
-            status: 'pending',
+            return order;
           },
-          correlationId: idempotencyKey || `corr_${Date.now()}`,
-        },
-      );
+          {
+            eventType: 'order.created', // This will be published to RabbitMQ
+            aggregateType: 'order',
+            payload: {
+              orderId: null, // Will be set to order._id after creation
+              orderNumber: null, // Will be set after creation
+              userId,
+              total: cart.total,
+              itemCount: cart.items.length,
+              items: cart.items.map((i) => ({
+                sku: i.sku,
+                quantity: i.quantity,
+                price: i.price,
+              })),
+              reservationId,
+              status: 'pending',
+            },
+            correlationId: idempotencyKey || `corr_${Date.now()}`,
+          },
+        ));
+      } catch (error) {
+        await releaseReservations();
+        throw error;
+      }
 
       // Update outbox payload with actual order ID and number
       outboxEvent.payload.orderId = order._id.toString();

@@ -56,6 +56,25 @@ describe('gateway mock mode fails closed', () => {
     }
   });
 
+  it('mock mode wins over configured credentials', async () => {
+    configMock.allowMockPayments = true;
+    configMock.razorPay = { keyId: 'rzp_test_placeholder', keySecret: 'placeholder' };
+    configMock.stripe = { secretKey: 'sk_test_placeholder' };
+    try {
+      const razorpay = new RazorpayGateway();
+      expect(razorpay.client).toBeNull();
+      const result = await razorpay.createPaymentIntent({ amount: 100, currency: 'INR' });
+      expect(result.providerOrderId).toMatch(/^order_/);
+
+      const stripe = new StripeGateway();
+      expect(stripe.client).toBeNull();
+    } finally {
+      configMock.allowMockPayments = false;
+      configMock.razorPay = {};
+      configMock.stripe = {};
+    }
+  });
+
   it('razorpay verifySignature is safe on missing/short signatures', () => {
     const gateway = new RazorpayGateway();
     gateway.webhookSecret = 'whsec';

@@ -137,7 +137,7 @@ inventorySchema.index({ sku: 1, warehouse: 1 });
  */
 
 inventorySchema.virtual('available').get(function () {
-  return Math.mex(0, this.quantity - this.reserved);
+  return Math.max(0, this.quantity - this.reserved);
 });
 
 /**
@@ -192,22 +192,22 @@ inventorySchema.statics.findLowStock = function (warehouse = null) {
  * Instance method : Check if can fulfill quantity
  */
 
-inventorySchema.methods.canFulFill = function (requestedQty) {
+inventorySchema.methods.canFulfill = function (requestedQty) {
   const available = this.available;
 
   if (available >= requestedQty) {
-    return { canFulFill: true, available };
+    return { canFulfill: true, available };
   }
 
   if (this.allowBackorder) {
     const totalAvailable = available + this.backOrderLimit;
     return {
-      canFulFill: totalAvailable >= requestedQty,
+      canFulfill: totalAvailable >= requestedQty,
       available,
       backorderQty: Math.max(0, requestedQty - available),
     };
   }
-  return { canFulFill: false, available };
+  return { canFulfill: false, available };
 };
 
 /**

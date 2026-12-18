@@ -16,6 +16,13 @@ export class RazorpayGateway extends BasePaymentGateway {
     super('razorpay');
 
     this.webhookSecret = config.razorPay?.webhookSecret;
+    if (config.allowMockPayments) {
+      // Explicit mock mode wins over any configured (or placeholder)
+      // credentials so local verification never calls the real provider.
+      logger.warn('Razorpay mock mode enabled; provider calls are simulated');
+      this.client = null;
+      return;
+    }
     if (!config.razorPay?.keyId || !config.razorPay?.keySecret) {
       logger.warn('Razorpay API credentials not configured');
       this.client = null;

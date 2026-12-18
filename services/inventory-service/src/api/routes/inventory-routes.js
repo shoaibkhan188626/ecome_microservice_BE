@@ -4,6 +4,7 @@ import {
   validateInventory,
   validateReservation,
   validateAdjustment,
+  validateCommit,
 } from '../middlewares/validate.js';
 
 /**
@@ -42,7 +43,7 @@ const createInventoryRoutes = (inventoryController) => {
   router.post(
     '/commit',
     requireAdminOrService,
-    validateReservation,
+    validateCommit,
     inventoryController.commitReservation.bind(inventoryController),
   );
 

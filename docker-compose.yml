@@ -37,15 +37,21 @@ services:
     image: mongo:6.0.16
     container_name: ecommerce-mongodb
     restart: unless-stopped
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
     ports:
-      - '127.0.0.1:27017:27017'
+      - '127.0.0.1:${MONGO_HOST_PORT:-27017}:27017'
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+          rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongodb:27017'}]}) };
+          print(db.hello().isWritablePrimary ? 1 : 0)" | grep -q 1
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
       start_period: 30s
     cap_drop:
       - ALL
@@ -70,7 +76,7 @@ services:
     container_name: ecommerce-redis
     restart: unless-stopped
     ports:
-      - '127.0.0.1:6379:6379'
+      - '127.0.0.1:${REDIS_HOST_PORT:-6379}:6379'
     command: ['redis-server', '--appendonly', 'yes']
     volumes:
       - redis_data:/data
@@ -86,6 +92,7 @@ services:
       - CHOWN
       - SETUID
       - SETGID
+      - DAC_OVERRIDE
     security_opt:
       - no-new-privileges:true
     deploy:
@@ -102,8 +109,8 @@ services:
     container_name: ecommerce-rabbitmq
     restart: unless-stopped
     ports:
-      - '127.0.0.1:5672:5672'
-      - '127.0.0.1:15672:15672' # management UI
+      - '127.0.0.1:${RABBITMQ_HOST_PORT:-5672}:5672'
+      - '127.0.0.1:${RABBITMQ_MANAGEMENT_HOST_PORT:-15672}:15672' # management UI
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dev_rabbit}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-dev-only-rabbit-pass}
@@ -525,6 +532,7 @@ services:
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+      - PAYMENT_MOCK_MODE=${PAYMENT_MOCK_MODE:-false}
     depends_on:
       mongodb:
         condition: service_healthy
