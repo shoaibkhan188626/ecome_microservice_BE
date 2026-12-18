@@ -47,7 +47,8 @@
     "test:integration": "turbo run test:integration",
     "smoke:health": "node tests/e2e/health-check.mjs",
     "seed:catalog": "node tests/e2e/seed-catalog.mjs",
-    "e2e:checkout": "node tests/e2e/checkout-e2e.mjs"
+    "e2e:checkout": "node tests/e2e/checkout-e2e.mjs",
+    "e2e:failures": "node tests/e2e/checkout-failures.mjs"
   },
   "lint-staged": {
     "*.{js,jsx}": [
