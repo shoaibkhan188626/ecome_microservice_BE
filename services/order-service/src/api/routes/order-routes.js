@@ -1,6 +1,7 @@
 import express from 'express';
 import { authenticate, optionalAuth } from '../middlewares/authenticate.js';
 import { requireAdmin } from '../middlewares/authorize.js';
+import couponController from '../controllers/coupon-controller.js';
 
 const createOrderRoutes = (orderController) => {
   const router = express.Router();
@@ -18,6 +19,9 @@ const createOrderRoutes = (orderController) => {
   // Customer routes
   router.post('/', orderController.createOrder.bind(orderController));
   router.get('/my-orders', orderController.getMyOrders.bind(orderController));
+  router.post('/coupons', requireAdmin, couponController.create.bind(couponController));
+  router.get('/coupons', requireAdmin, couponController.list.bind(couponController));
+  router.post('/coupons/validate', couponController.validate.bind(couponController));
   router.get('/:orderId', orderController.getOrderById.bind(orderController));
   router.get('/:orderId/history', orderController.getOrderHistory.bind(orderController));
   router.post('/:orderId/payment', orderController.processPayment.bind(orderController));
