@@ -17,6 +17,7 @@ import config from '../../config/index.js';
 import { fetchAndVerifyPayment } from './payment-verification.js';
 import Coupon, { validateCoupon } from '../entities/coupon.js';
 import { calculateShipping } from './shipping.js';
+import { extractGst } from './gst.js';
 
 const logger = createLogger('order-service', config.logLevel, config.isProduction);
 
@@ -128,9 +129,11 @@ class OrderService {
 
             const subtotal = cart.total;
             const discount = couponDiscount;
-            const tax = this.calculateTax(subtotal - discount);
+            // Prices are GST-inclusive: tax is extracted for the invoice
+            // breakup, never added on top of the total.
+            const tax = extractGst(subtotal - discount, 18).taxAmount;
             const shippingCost = calculateShipping(shippingMethod, subtotal - discount);
-            const total = subtotal - discount + tax + shippingCost;
+            const total = subtotal - discount + shippingCost;
 
             // Create order (within transaction)
             const order = new Order({
@@ -483,11 +486,6 @@ class OrderService {
     } catch (error) {
       logger.error('Release reservations error:', error);
     }
-  }
-
-  calculateTax(subtotal) {
-    const taxRate = 0.1;
-    return Math.round(subtotal * taxRate * 100) / 100;
   }
 
   /**
