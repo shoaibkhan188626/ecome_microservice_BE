@@ -21,11 +21,7 @@ const createOrderRoutes = (orderController) => {
   router.get('/my-orders', orderController.getMyOrders.bind(orderController));
   router.post('/coupons', requireAdmin, couponController.create.bind(couponController));
   router.get('/coupons', requireAdmin, couponController.list.bind(couponController));
-  router.post(
-    '/coupons/validate',
-    authenticate(),
-    couponController.validate.bind(couponController),
-  );
+  router.post('/coupons/validate', couponController.validate.bind(couponController));
   router.get('/:orderId', orderController.getOrderById.bind(orderController));
   router.get('/:orderId/history', orderController.getOrderHistory.bind(orderController));
   router.post('/:orderId/payment', orderController.processPayment.bind(orderController));

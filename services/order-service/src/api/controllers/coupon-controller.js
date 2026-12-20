@@ -40,7 +40,7 @@ class CouponController {
         expiresAt,
       });
 
-      return ResponseHandler.success(res, coupon, 'Coupon created', 201);
+      return ResponseHandler.success(res, coupon, 201);
     } catch (error) {
       if (error.code === 11000)
         return ResponseHandler.error(res, 'Coupon code already exists', 409, 'COUPON_EXISTS');
@@ -68,7 +68,7 @@ class CouponController {
       tenantId: req.tenantId ?? null,
     });
     const result = validateCoupon(coupon, subtotal);
-    return ResponseHandler.success(res, result, result.valid ? 'Coupon valid' : result.reason);
+    return ResponseHandler.success(res, result);
   }
 }
 
