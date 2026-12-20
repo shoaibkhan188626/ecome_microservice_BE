@@ -1,5 +1,6 @@
 import { ResponseHandler, createLogger } from '@ecommerce/common';
 import config from '../../config/index.js';
+import { buildInvoice } from '../../domain/services/invoice.js';
 
 const logger = createLogger('order-service', config.logLevel, config.isProduction);
 
@@ -155,6 +156,26 @@ class OrderController {
    * Get order by order number
    * GET /orders/number/:orderNumber
    */
+
+  /**
+   * GST tax invoice for an order (owner or admin)
+   * GET /orders/:orderId/invoice
+   */
+  async getInvoice(req, res) {
+    try {
+      const { orderId } = req.params;
+      const isAdmin = ['admin', 'super_admin'].includes(req.user?.role);
+      const order = await this.orderService.getOrderById(orderId, isAdmin ? null : req.user?.id);
+      const invoice = buildInvoice(order, {
+        sellerState: process.env.SELLER_STATE || null,
+        sellerGstin: process.env.SELLER_GSTIN || null,
+      });
+      return ResponseHandler.success(res, invoice);
+    } catch (error) {
+      logger.error('Get invoice controller error:', error);
+      return ResponseHandler.notFound(res, 'Order');
+    }
+  }
 
   async getOrderByNumber(req, res) {
     try {
